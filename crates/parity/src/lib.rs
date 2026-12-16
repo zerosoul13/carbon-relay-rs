@@ -185,11 +185,14 @@ log_level = "info"
 bad_metrics_max_age = "24h"
 
 {routes}
-[instrumentation]
-graphite_addr = ""
-graphite_interval = 10000
 "#
     );
+    // A scenario may bring its own instrumentation section.
+    let config = if scenario.routes.contains("[instrumentation]") {
+        config
+    } else {
+        format!("{config}[instrumentation]\ngraphite_addr = \"\"\ngraphite_interval = 10000\n")
+    };
     let config_path = dir.join("relay.ini");
     std::fs::write(&config_path, config).expect("write config");
     let start_relay = || {
@@ -208,11 +211,20 @@ graphite_interval = 10000
         )
     };
     let connected = |sinks: &[Sink]| {
-        wait_until(STARTUP_LIMIT, "destinations to connect", || {
-            sinks
-                .iter()
-                .all(|s| s.connections.load(Ordering::SeqCst) > 0)
-        });
+        let start = Instant::now();
+        while !sinks
+            .iter()
+            .all(|s| s.connections.load(Ordering::SeqCst) > 0)
+        {
+            if start.elapsed() >= STARTUP_LIMIT {
+                let log = std::fs::read_to_string(dir.join("relay.log")).unwrap_or_default();
+                let tail: Vec<&str> = log.lines().rev().take(8).collect();
+                panic!(
+                    "{binary:?} did not connect to its destinations; log, newest first: {tail:#?}"
+                );
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
     };
     let port = if scenario.pickle { pickle } else { listen };
     let open_input = || {

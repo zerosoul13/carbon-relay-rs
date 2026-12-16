@@ -133,6 +133,14 @@ fn run(path: &str) -> Result<(), String> {
         config.validation_level_m20,
         config.validate_order,
     );
+    let report = &config.instrumentation;
+    if !report.graphite_addr.is_empty() && report.graphite_interval > 0 {
+        stats::send_reports(
+            report.graphite_addr.clone(),
+            config.instance.clone(),
+            Duration::from_millis(report.graphite_interval),
+        );
+    }
     let (plain, pickled) = config.read_timeouts()?;
     for (protocol, address, timeout) in [
         (Protocol::Plain, &config.listen_addr, plain),
