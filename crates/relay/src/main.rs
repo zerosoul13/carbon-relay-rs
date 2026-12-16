@@ -2,6 +2,7 @@ mod config;
 mod destination;
 mod disk;
 mod duration;
+mod imperatives;
 mod input;
 mod matcher;
 mod pickle;

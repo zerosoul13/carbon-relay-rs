@@ -122,3 +122,15 @@ destinations = ["127.0.0.1:{sink1}"]
 "#;
     assert_parity(routes, 2);
 }
+
+#[test]
+fn init_commands() {
+    let routes = r#"
+[init]
+cmds = [
+  'addRoute sendFirstMatch first  127.0.0.1:{sink0} prefix=dc0.  127.0.0.1:{sink1}',
+  'addRoute consistentHashing hash sub=host  127.0.0.1:{sink2}:a  127.0.0.1:{sink3}:b',
+]
+"#;
+    assert_parity(routes, 4);
+}
