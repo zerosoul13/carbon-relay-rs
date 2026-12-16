@@ -19,6 +19,7 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: ./scripts/build-oracle.sh
+      - run: cargo build --locked --release -p carbon-relay
       - run: cargo test --locked
         env:
-          PARITY_SUBJECT: oracle # replaced by the Rust binary once it can route
+          PARITY_SUBJECT: ${{ github.workspace }}/target/release/carbon-relay
