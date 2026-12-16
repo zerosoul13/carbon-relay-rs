@@ -20,15 +20,23 @@ pub fn oracle_binary() -> PathBuf {
     path
 }
 
-/// The binary under test. Defaults to the Oracle, which checks the harness itself.
+/// The binary under test, from `PARITY_SUBJECT`. The value `oracle` checks the harness itself.
+/// There is no default, so a missing setting cannot pass as a tested subject.
 pub fn subject_binary() -> PathBuf {
-    std::env::var_os("PARITY_SUBJECT").map_or_else(oracle_binary, PathBuf::from)
+    let value =
+        std::env::var_os("PARITY_SUBJECT").expect("set PARITY_SUBJECT to a path or `oracle`");
+    if value == "oracle" {
+        oracle_binary()
+    } else {
+        PathBuf::from(value)
+    }
 }
 
 struct Sink {
     port: u16,
     received: Arc<Mutex<Vec<u8>>>,
     connections: Arc<AtomicU32>,
+    open: Arc<AtomicU32>,
 }
 
 impl Sink {
@@ -37,12 +45,14 @@ impl Sink {
         let port = listener.local_addr().expect("sink address").port();
         let received = Arc::new(Mutex::new(Vec::new()));
         let connections = Arc::new(AtomicU32::new(0));
-        let (data, count) = (received.clone(), connections.clone());
+        let open = Arc::new(AtomicU32::new(0));
+        let (data, count, live) = (received.clone(), connections.clone(), open.clone());
         thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { break };
                 count.fetch_add(1, Ordering::SeqCst);
-                let data = data.clone();
+                live.fetch_add(1, Ordering::SeqCst);
+                let (data, live) = (data.clone(), live.clone());
                 thread::spawn(move || {
                     let mut chunk = [0u8; 8192];
                     while let Ok(n @ 1..) = stream.read(&mut chunk) {
@@ -50,6 +60,7 @@ impl Sink {
                             .expect("sink lock")
                             .extend_from_slice(&chunk[..n]);
                     }
+                    live.fetch_sub(1, Ordering::SeqCst);
                 });
             }
         });
@@ -57,6 +68,7 @@ impl Sink {
             port,
             received,
             connections,
+            open,
         }
     }
 }
@@ -166,7 +178,15 @@ graphite_interval = 10000
         }
         since.elapsed() >= QUIET_PERIOD
     });
+    // A second connection would interleave lines and make their order meaningless.
+    for (i, sink) in sinks.iter().enumerate() {
+        let count = sink.connections.load(Ordering::SeqCst);
+        assert_eq!(count, 1, "sink{i} saw {count} connections");
+    }
     drop(relay);
+    wait_until(STARTUP_LIMIT, "sinks to drain", || {
+        sinks.iter().all(|s| s.open.load(Ordering::SeqCst) == 0)
+    });
     let _ = std::fs::remove_dir_all(&dir);
 
     sinks
