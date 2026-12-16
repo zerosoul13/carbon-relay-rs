@@ -10,6 +10,7 @@ fn assert_parity(routes: &str, sinks: usize) {
         routes,
         sinks,
         input: &input,
+        pickle: false,
     };
     let expected = run(&oracle_binary(), &scenario);
     let delivered: HashSet<&Vec<u8>> = expected.iter().flatten().collect();
@@ -88,6 +89,7 @@ fn detects_a_different_ring() {
                 routes,
                 sinks: 3,
                 input: &input,
+                pickle: false,
             },
         )
     };

@@ -78,6 +78,12 @@ impl Table {
         })
     }
 
+    /// Counts a Point an Input could not turn into a line.
+    pub fn reject(&self) {
+        self.received.inc();
+        self.invalid.inc();
+    }
+
     pub fn dispatch(&self, raw: &[u8]) {
         self.received.inc();
         let Some(point) = validate(raw, self.legacy, self.m20) else {

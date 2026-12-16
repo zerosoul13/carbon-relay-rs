@@ -14,6 +14,7 @@ use crossbeam_channel::{
     Receiver, RecvTimeoutError, Sender, TrySendError, bounded, never, select, tick,
 };
 
+use crate::pickle;
 use crate::stats::{self, Counter};
 
 pub type Line = Arc<[u8]>;
@@ -29,6 +30,7 @@ pub struct Settings {
     pub reconnect: Duration,
     pub connection_buffer: usize,
     pub io_buffer: usize,
+    pub pickle: bool,
 }
 
 pub struct Destination {
@@ -68,6 +70,35 @@ impl Destination {
     }
 }
 
+fn drop_counter(address: &str, reason: &str) -> Counter {
+    let key = address.replace(['.', ':'], "_");
+    stats::counter(format!(
+        "dest={key}.unit=Metric.action=drop.reason={reason}"
+    ))
+}
+
+/// How a connection puts a line on the wire.
+struct Encoder {
+    pickle: bool,
+    bad: Counter,
+}
+
+impl Encoder {
+    fn write(&self, out: &mut impl Write, line: &[u8]) -> std::io::Result<()> {
+        if !self.pickle {
+            out.write_all(line)?;
+            return out.write_all(b"\n");
+        }
+        match pickle::encode(line) {
+            Some(frame) => out.write_all(&frame),
+            None => {
+                self.bad.inc();
+                Ok(())
+            }
+        }
+    }
+}
+
 struct Connection {
     queue: Sender<Line>,
     /// Disconnects when the writer exits.
@@ -97,9 +128,13 @@ fn dial(address: &str, settings: &Settings) -> Option<Connection> {
     });
     let (flush, capacity) = (settings.flush, settings.io_buffer);
     let name = address.to_string();
+    let encoder = Encoder {
+        pickle: settings.pickle,
+        bad: drop_counter(address, "bad_pickle"),
+    };
     let writer = thread::spawn(move || {
         let _held = alive;
-        if let Err(error) = write_loop(stream, &inbox, &peer, flush, capacity) {
+        if let Err(error) = write_loop(stream, &inbox, &peer, flush, capacity, &encoder) {
             eprintln!("dest {name}: write failed: {error}");
         }
         // Releases the reader thread, which holds its own handle on the socket.
@@ -119,6 +154,7 @@ fn write_loop(
     peer: &Receiver<()>,
     flush: Duration,
     capacity: usize,
+    encoder: &Encoder,
 ) -> std::io::Result<()> {
     let mut out = BufWriter::with_capacity(capacity, stream);
     let ticker = tick(flush);
@@ -126,8 +162,7 @@ fn write_loop(
         select! {
             recv(inbox) -> line => {
                 let Ok(line) = line else { break };
-                out.write_all(&line)?;
-                out.write_all(b"\n")?;
+                encoder.write(&mut out, &line)?;
             }
             recv(ticker) -> _ => out.flush()?,
             recv(peer) -> _ => return Err(std::io::ErrorKind::ConnectionReset.into()),
@@ -137,13 +172,8 @@ fn write_loop(
 }
 
 fn run(settings: &Settings, points: &Receiver<Line>, stopped: &Receiver<()>) {
-    let key = settings.address.replace(['.', ':'], "_");
-    let drops = |reason: &str| -> Counter {
-        stats::counter(format!(
-            "dest={key}.unit=Metric.action=drop.reason={reason}"
-        ))
-    };
-    let (slow, down) = (drops("slow_conn"), drops("conn_down_no_spool"));
+    let slow = drop_counter(&settings.address, "slow_conn");
+    let down = drop_counter(&settings.address, "conn_down_no_spool");
 
     let (dialled, dials) = bounded::<Option<Connection>>(1);
     let start_dial = |settings: &Settings| {
@@ -219,6 +249,7 @@ mod tests {
             reconnect: Duration::from_secs(60),
             connection_buffer: 100,
             io_buffer: 1024,
+            pickle: false,
         });
         let _held_but_never_read = sink.accept().expect("accept");
         thread::sleep(Duration::from_millis(100));

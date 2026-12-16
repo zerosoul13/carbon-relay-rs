@@ -100,6 +100,8 @@ pub struct Scenario<'a> {
     pub routes: &'a str,
     pub sinks: usize,
     pub input: &'a [u8],
+    /// Send `input` to the pickle port instead of the plaintext one.
+    pub pickle: bool,
 }
 
 /// The lines each sink received, in arrival order.
@@ -115,7 +117,7 @@ pub fn run(binary: &Path, scenario: &Scenario) -> Delivery {
     std::fs::create_dir_all(&dir).expect("create run dir");
 
     let sinks: Vec<Sink> = (0..scenario.sinks).map(|_| Sink::start()).collect();
-    let listen = free_port();
+    let (listen, pickle) = (free_port(), free_port());
     let mut routes = scenario.routes.to_string();
     for (i, sink) in sinks.iter().enumerate() {
         routes = routes.replace(&format!("{{sink{i}}}"), &sink.port.to_string());
@@ -124,6 +126,7 @@ pub fn run(binary: &Path, scenario: &Scenario) -> Delivery {
     let config = format!(
         r#"instance = "parity"
 listen_addr = "127.0.0.1:{listen}"
+pickle_addr = "127.0.0.1:{pickle}"
 spool_dir = "{dir_text}"
 pid_file = "{dir_text}/relay.pid"
 log_level = "info"
@@ -154,8 +157,9 @@ graphite_interval = 10000
             .all(|s| s.connections.load(Ordering::SeqCst) > 0)
     });
     let mut client = None;
-    wait_until(STARTUP_LIMIT, "plaintext input", || {
-        client = TcpStream::connect(("127.0.0.1", listen)).ok();
+    let port = if scenario.pickle { pickle } else { listen };
+    wait_until(STARTUP_LIMIT, "input", || {
+        client = TcpStream::connect(("127.0.0.1", port)).ok();
         client.is_some()
     });
     // The sink sees the connection slightly before the relay marks the destination online.
@@ -193,8 +197,7 @@ graphite_interval = 10000
         .iter()
         .map(|s| {
             let data = s.received.lock().expect("sink lock");
-            data.split(|b| *b == b'\n')
-                .filter(|l| !l.is_empty())
+            data.split_inclusive(|b| *b == b'\n')
                 .map(<[u8]>::to_vec)
                 .collect()
         })

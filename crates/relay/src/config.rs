@@ -19,6 +19,7 @@ pub struct Config {
     pub http_addr: String,
     pub spool_dir: String,
     pub plain_read_timeout: Option<String>,
+    pub pickle_read_timeout: Option<String>,
     pub validation_level_legacy: LegacyLevel,
     pub validation_level_m20: M20Level,
     pub validate_order: bool,
@@ -116,10 +117,6 @@ impl Config {
             ("rewriter", !self.rewriter.is_empty()),
             ("amqp", self.amqp.amqp_enabled),
             ("[init] cmds (not yet migrated)", !self.init.cmds.is_empty()),
-            (
-                "pickle_addr (not yet migrated)",
-                !self.pickle_addr.is_empty(),
-            ),
         ];
         match unsupported.iter().find(|(_, used)| *used) {
             Some((name, _)) => Err(format!("unsupported config: {name}")),
@@ -128,11 +125,15 @@ impl Config {
         }
     }
 
-    pub fn read_timeout(&self) -> Result<Duration, String> {
-        match self.plain_read_timeout.as_deref() {
+    pub fn read_timeouts(&self) -> Result<(Duration, Duration), String> {
+        let timeout = |value: &Option<String>| match value.as_deref() {
             None => Ok(Duration::from_secs(120)),
             Some(text) => crate::duration::parse(text),
-        }
+        };
+        Ok((
+            timeout(&self.plain_read_timeout)?,
+            timeout(&self.pickle_read_timeout)?,
+        ))
     }
 }
 
@@ -169,6 +170,7 @@ pub fn destination(text: &str) -> Result<(Settings, Conditions), String> {
         reconnect: Duration::from_millis(10_000),
         connection_buffer: 30_000,
         io_buffer: 2_000_000,
+        pickle: false,
     };
     let mut conditions = Conditions::default();
     for word in words {
@@ -193,7 +195,8 @@ pub fn destination(text: &str) -> Result<(Settings, Conditions), String> {
             "reconn" => settings.reconnect = Duration::from_millis(number()? as u64),
             "connbuf" => settings.connection_buffer = number()?,
             "iobuf" => settings.io_buffer = number()?,
-            "pickle" | "spool" if value == "false" => {}
+            "pickle" if value == "true" || value == "false" => settings.pickle = value == "true",
+            "spool" if value == "false" => {}
             _ => return Err(format!("unsupported destination option {word:?}")),
         }
     }
