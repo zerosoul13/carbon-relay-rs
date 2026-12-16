@@ -113,7 +113,11 @@ struct Connection {
     socket: TcpStream,
 }
 
-fn dial(settings: &Settings, bad_pickle: Counter) -> Option<Connection> {
+fn conn_counter(key: &str, what: &str) -> Counter {
+    stats::counter(format!("dest={key}.{what}"))
+}
+
+fn dial(key: &str, settings: &Settings, bad_pickle: Counter) -> Option<Connection> {
     let address = &settings.address;
     let stream = match TcpStream::connect(address) {
         Ok(stream) => stream,
@@ -122,6 +126,7 @@ fn dial(settings: &Settings, bad_pickle: Counter) -> Option<Connection> {
             return None;
         }
     };
+    conn_counter(key, "unit=Err.type=truncated");
     let (queue, inbox) = bounded::<Line>(settings.connection_buffer);
     let (alive, closed) = bounded::<()>(0);
     let (peer_gone, peer) = bounded::<()>(0);
@@ -134,6 +139,9 @@ fn dial(settings: &Settings, bad_pickle: Counter) -> Option<Connection> {
         while matches!(reader.read(&mut scratch), Ok(1..)) {}
     });
     let writer = Writer {
+        sent: conn_counter(key, "unit=Metric.direction=out"),
+        write_errors: conn_counter(key, "unit=Err.type=write"),
+        flush_errors: conn_counter(key, "unit=Err.type=flush"),
         inbox: inbox.clone(),
         peer,
         flush: settings.flush,
@@ -169,6 +177,9 @@ fn dial(settings: &Settings, bad_pickle: Counter) -> Option<Connection> {
 }
 
 struct Writer {
+    sent: Counter,
+    write_errors: Counter,
+    flush_errors: Counter,
     inbox: Receiver<Line>,
     peer: Receiver<()>,
     flush: Duration,
@@ -192,9 +203,10 @@ impl Writer {
                     if self.keep {
                         self.written.push_back(line.clone());
                     }
-                    self.write(out, &line)?;
+                    self.write(out, &line).inspect_err(|_| self.write_errors.inc())?;
+                    self.sent.inc();
                 }
-                recv(flush) -> _ => out.flush()?,
+                recv(flush) -> _ => out.flush().inspect_err(|_| self.flush_errors.inc())?,
                 recv(rotate) -> _ => {
                     self.written.drain(..self.older);
                     self.older = self.written.len();
@@ -221,6 +233,7 @@ impl Writer {
 }
 
 struct Worker {
+    key: String,
     settings: Settings,
     spool: Option<Spool>,
     connection: Option<Connection>,
@@ -241,6 +254,7 @@ impl Worker {
             slow_spool: drop_counter(&key, "slow_spool"),
             down: drop_counter(&key, "conn_down_no_spool"),
             bad_pickle: drop_counter(&key, "bad_pickle"),
+            key,
             settings,
             spool,
             connection: None,
@@ -253,9 +267,9 @@ impl Worker {
         let (dialled, dials) = bounded::<Option<Connection>>(1);
         let start_dial = |worker: &Self| {
             let (dialled, settings) = (dialled.clone(), worker.settings.clone());
-            let bad_pickle = worker.bad_pickle.clone();
+            let (bad_pickle, key) = (worker.bad_pickle.clone(), worker.key.clone());
             thread::spawn(move || {
-                let _ = dialled.send(dial(&settings, bad_pickle));
+                let _ = dialled.send(dial(&key, &settings, bad_pickle));
             });
         };
         start_dial(&self);

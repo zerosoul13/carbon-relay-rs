@@ -35,6 +35,15 @@ pub struct Config {
     rewriter: Vec<toml::Value>,
     amqp: Amqp,
     init: Init,
+    pub instrumentation: Instrumentation,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Instrumentation {
+    pub graphite_addr: String,
+    /// Milliseconds.
+    pub graphite_interval: u64,
 }
 
 #[derive(Debug, Default, Deserialize)]

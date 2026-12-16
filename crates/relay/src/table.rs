@@ -69,6 +69,8 @@ pub struct Table {
 
 impl Table {
     pub fn new(routes: Vec<Route>, legacy: LegacyLevel, m20: M20Level, ordered: bool) -> Arc<Self> {
+        // Upstream reports it even though nothing here can block a Point.
+        stats::counter("unit=Metric.direction=blocklist".into());
         Arc::new(Self {
             routes,
             legacy,
