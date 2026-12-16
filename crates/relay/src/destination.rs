@@ -21,6 +21,7 @@ use crate::stats::{self, Counter};
 
 pub type Line = Arc<[u8]>;
 
+const HANDOFF: usize = 1024;
 /// How long shutdown waits for a connection to take what is queued.
 const DRAIN_LIMIT: Duration = Duration::from_secs(2);
 /// A connection keeps what it wrote for between one and two of these, to send again if it
@@ -73,7 +74,8 @@ impl Destination {
                 )
             })
             .transpose()?;
-        let (points, inbox) = bounded(0);
+        // Buffered because a rendezvous per Point parks and wakes both threads every time.
+        let (points, inbox) = bounded(HANDOFF);
         let (stop, stopped) = bounded(1);
         let thread = thread::spawn(move || Worker::new(key, settings, spool).run(&inbox, &stopped));
         Ok(Self {
@@ -313,6 +315,10 @@ impl Worker {
                 }
             }
         }
+        // Points handed over before the stop are still delivered.
+        for line in points.try_iter() {
+            self.accept(line);
+        }
         self.retire();
         if let Some(spool) = self.spool.take() {
             spool.stop();
@@ -413,5 +419,38 @@ mod tests {
         let start = Instant::now();
         destination.stop();
         assert!(start.elapsed() < DRAIN_LIMIT + Duration::from_secs(2));
+    }
+
+    #[test]
+    fn stop_delivers_every_point_already_handed_over() {
+        let sink = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let address = sink.local_addr().expect("address").to_string();
+        for _ in 0..20 {
+            let destination = Destination::start(
+                "r",
+                Settings {
+                    address: address.clone(),
+                    instance: String::new(),
+                    flush: Duration::from_millis(10),
+                    reconnect: Duration::from_secs(60),
+                    connection_buffer: 10_000,
+                    io_buffer: 1024,
+                    pickle: false,
+                    spool: None,
+                },
+            )
+            .expect("start");
+            let (mut peer, _) = sink.accept().expect("accept");
+            let reader = thread::spawn(move || {
+                let mut received = Vec::new();
+                std::io::Read::read_to_end(&mut peer, &mut received).expect("read");
+                received.len() / 2
+            });
+            thread::sleep(Duration::from_millis(20));
+            let line: Line = b"x".to_vec().into();
+            (0..2000).for_each(|_| destination.send(line.clone()));
+            destination.stop();
+            assert_eq!(reader.join().expect("reader"), 2000);
+        }
     }
 }
