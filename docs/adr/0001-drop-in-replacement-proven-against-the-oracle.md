@@ -8,8 +8,10 @@ placement. Upstream has few tests (about 3.6k lines for 17.8k of code), so corre
 defined as Parity, measured by running both binaries side by side.
 
 A config using anything out of scope (aggregation, rewriting, blocklists, AMQP, Kafka,
-Pub/Sub, CloudWatch, admin or HTTP interfaces) stops the Relay at startup with a named
-error. Ignoring it would silently change what reaches storage.
+Pub/Sub, CloudWatch) stops the Relay at startup with a named error. Ignoring it would
+silently change what reaches storage. `admin_addr` and `http_addr` do not affect what
+reaches storage, and upstream's own example config sets them, so they are ignored with a
+warning.
 
 ## Consequences
 
