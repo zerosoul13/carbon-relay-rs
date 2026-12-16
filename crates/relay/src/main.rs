@@ -3,6 +3,7 @@ mod destination;
 mod duration;
 mod input;
 mod matcher;
+mod pickle;
 mod ring;
 mod stats;
 mod table;
@@ -17,6 +18,7 @@ use signal_hook::iterator::Signals;
 
 use config::{Config, RouteConfig};
 use destination::Destination;
+use input::Protocol;
 use matcher::{Conditions, Matcher};
 use ring::Ring;
 use table::{Policy, Route, Table};
@@ -99,9 +101,15 @@ fn run(path: &str) -> Result<(), String> {
         config.validation_level_m20,
         config.validate_order,
     );
-    if !config.listen_addr.is_empty() {
-        input::listen(&config.listen_addr, config.read_timeout()?, &table)
-            .map_err(|e| format!("cannot listen on {:?}: {e}", config.listen_addr))?;
+    let (plain, pickled) = config.read_timeouts()?;
+    for (protocol, address, timeout) in [
+        (Protocol::Plain, &config.listen_addr, plain),
+        (Protocol::Pickle, &config.pickle_addr, pickled),
+    ] {
+        if !address.is_empty() {
+            input::listen(protocol, address, timeout, &table)
+                .map_err(|e| format!("cannot listen on {address:?}: {e}"))?;
+        }
     }
     signals.forever().next();
     // Lines already being dispatched get a moment to reach their Destination.
