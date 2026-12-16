@@ -264,7 +264,7 @@ pub fn destination(text: &str, spool_dir: &Path) -> Result<(Settings, Conditions
             value
                 .parse::<usize>()
                 .ok()
-                .filter(|n| *n > 0)
+                .filter(|n| *n > 0 || matches!(option, "connbuf" | "unspoolsleep" | "spoolsleep"))
                 .ok_or_else(|| format!("{option} needs a positive number, got {value:?}"))
         };
         match option {
@@ -298,6 +298,20 @@ pub fn destination(text: &str, spool_dir: &Path) -> Result<(Settings, Conditions
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn zero_is_accepted_where_upstream_accepts_it() {
+        let dir = std::path::Path::new("/tmp");
+        let (settings, _) = super::destination("a:1 connbuf=0", dir).expect("connbuf");
+        assert_eq!(settings.connection_buffer, 0);
+        super::destination("a:1 spool=true unspoolsleep=0 spoolsleep=0", dir).expect("sleeps");
+        for option in ["flush=0", "reconn=0", "iobuf=0"] {
+            assert!(
+                super::destination(&format!("a:1 {option}"), dir).is_err(),
+                "{option}"
+            );
+        }
+    }
+
     use super::*;
 
     const BASE: &str = "instance = \"a\"\n";

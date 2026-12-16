@@ -71,7 +71,7 @@ fn batch(body: &[u8]) -> (usize, Vec<u8>) {
     (count, array[header..].to_vec())
 }
 
-fn posted(binary: &Path, input: &[u8]) -> Posted {
+fn posted(binary: &Path, input: &[u8], init: bool) -> Posted {
     let endpoint = Endpoint::start();
     let dir = std::env::temp_dir().join(format!(
         "parity-gn-{}-{}",
@@ -97,6 +97,16 @@ flushMaxWait = 200
         port = endpoint.port,
         dir = dir.display()
     );
+    // The same Route through the deprecated `[init]` syntax.
+    let routes = if init {
+        format!(
+            "[init]\ncmds = [\"addRoute grafanaNet cloud  http://127.0.0.1:{}/graphite/metrics parity-key {dir}/schemas.conf aggregationFile={dir}/aggregation.conf concurrency=1 flushMaxNum=100 flushMaxWait=200\"]\n",
+            endpoint.port,
+            dir = dir.display()
+        )
+    } else {
+        routes
+    };
     let scenario = Scenario {
         routes: &routes,
         sinks: 0,
@@ -143,6 +153,15 @@ flushMaxWait = 200
 
 #[test]
 fn posts_the_same_metrics_and_config() {
+    compare(false);
+}
+
+#[test]
+fn init_command_configures_the_same_route() {
+    compare(true);
+}
+
+fn compare(init: bool) {
     let mut input = corpus(1000);
     for line in [
         "tagged.z;b=2;a=1 1 1700000000",
@@ -160,8 +179,8 @@ fn posts_the_same_metrics_and_config() {
     }
     input.extend(random_lines(11, 5_000));
     input.extend(random_lines(11, 5_000));
-    let want = posted(&oracle_binary(), &input);
-    let got = posted(&subject_binary(), &input);
+    let want = posted(&oracle_binary(), &input, init);
+    let got = posted(&subject_binary(), &input, init);
 
     assert!(want.count > 1000, "Oracle posted only {}", want.count);
     assert_eq!(want.count, got.count, "number of metrics");
