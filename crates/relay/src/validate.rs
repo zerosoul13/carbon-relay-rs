@@ -63,12 +63,22 @@ pub fn validate(line: &[u8], legacy: LegacyLevel, m20: M20Level) -> Option<Accep
         return None;
     }
     parse_float(value)?;
-    // Go converts the float with `uint32()`, which truncates on amd64.
-    let timestamp = parse_float(time)? as i64 as u32;
+    let timestamp = go_uint32(parse_float(time)?);
     Some(Accepted {
         fields: [name, value, time],
         timestamp,
     })
+}
+
+/// Go's `uint32(float64)` on amd64: through `int64`, which is 0 in the low half when out
+/// of range, then truncated.
+fn go_uint32(value: f64) -> u32 {
+    const LIMIT: f64 = 9_223_372_036_854_775_808.0;
+    if (-LIMIT..LIMIT).contains(&value) {
+        value as i64 as u32
+    } else {
+        0
+    }
 }
 
 enum Version {
@@ -216,6 +226,28 @@ fn parse_hex_float(text: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Go on amd64 yields 0 for anything outside `int64`, where Rust's `as` saturates.
+    #[test]
+    fn timestamps_convert_as_go_does() {
+        let timestamp = |time: &str| {
+            let line = format!("a.b 1 {time}");
+            validate(line.as_bytes(), LegacyLevel::Medium, M20Level::Medium).map(|a| a.timestamp)
+        };
+        for time in [
+            "inf",
+            "+Inf",
+            "-inf",
+            "nan",
+            "1e19",
+            "9223372036854775808",
+            "-1e300",
+        ] {
+            assert_eq!(timestamp(time), Some(0), "{time}");
+        }
+        assert_eq!(timestamp("-1"), Some(u32::MAX));
+        assert_eq!(timestamp("4294967297"), Some(1));
+    }
 
     fn accepts(line: &[u8]) -> bool {
         validate(line, LegacyLevel::Medium, M20Level::Medium).is_some()

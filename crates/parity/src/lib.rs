@@ -1,8 +1,10 @@
 //! Black-box harness: runs a relay binary against fake carbon sinks and records what arrives.
 
 mod endpoint;
+mod random;
 
 pub use endpoint::{Endpoint, Request};
+pub use random::random_lines;
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
@@ -140,12 +142,17 @@ pub fn run(binary: &Path, scenario: &Scenario) -> Delivery {
 }
 
 pub fn run_with_outage(binary: &Path, scenario: &Scenario, outage: Outage) -> Delivery {
-    execute(binary, scenario, outage, &|| 0)
+    execute(binary, scenario, outage, false, &|| 0)
+}
+
+/// As `run`, with `input` sent as UDP datagrams of whole lines.
+pub fn run_udp(binary: &Path, scenario: &Scenario) -> Delivery {
+    execute(binary, scenario, Outage::None, true, &|| 0)
 }
 
 /// As `run`, for Routes that post to an `Endpoint`: delivery also settles on its traffic.
 pub fn run_with_endpoint(binary: &Path, scenario: &Scenario, endpoint: &Endpoint) -> Delivery {
-    execute(binary, scenario, Outage::None, &|| {
+    execute(binary, scenario, Outage::None, false, &|| {
         endpoint.bytes_received()
     })
 }
@@ -154,6 +161,7 @@ fn execute(
     binary: &Path,
     scenario: &Scenario,
     outage: Outage,
+    udp: bool,
     other_traffic: &dyn Fn() -> usize,
 ) -> Delivery {
     static RUN: AtomicU32 = AtomicU32::new(0);
@@ -246,7 +254,9 @@ bad_metrics_max_age = "24h"
     let mut client = open_input();
     // The sink sees the connection slightly before the relay marks the destination online.
     thread::sleep(Duration::from_millis(500));
-    if let Err(error) = client.write_all(scenario.input) {
+    if udp {
+        send_datagrams(port, scenario.input);
+    } else if let Err(error) = client.write_all(scenario.input) {
         let log = std::fs::read_to_string(dir.join("relay.log")).unwrap_or_default();
         let tail: Vec<&str> = log.lines().rev().take(15).collect();
         panic!(
@@ -315,6 +325,26 @@ bad_metrics_max_age = "24h"
                 .collect()
         })
         .collect()
+}
+
+/// Whole lines, paced so that neither relay's socket buffer overflows.
+fn send_datagrams(port: u16, input: &[u8]) {
+    let socket = UdpSocket::bind("127.0.0.1:0").expect("bind sender");
+    let mut datagram = Vec::new();
+    let send = |datagram: &mut Vec<u8>| {
+        socket
+            .send_to(datagram, ("127.0.0.1", port))
+            .expect("send datagram");
+        datagram.clear();
+        thread::sleep(Duration::from_millis(1));
+    };
+    for line in input.split_inclusive(|b| *b == b'\n') {
+        if datagram.len() + line.len() > 1400 {
+            send(&mut datagram);
+        }
+        datagram.extend_from_slice(line);
+    }
+    send(&mut datagram);
 }
 
 /// A deterministic mix of valid and invalid plaintext lines.
