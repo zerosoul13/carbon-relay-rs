@@ -114,6 +114,10 @@ fn main() -> ExitCode {
     let path = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "/etc/carbon-relay-ng.ini".into());
+    if path == "version" {
+        println!("carbon-relay-rs {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
     match run(&path) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

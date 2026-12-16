@@ -46,6 +46,7 @@ mod tests {
         assert_eq!(parse("2.5s"), Ok(Duration::from_millis(2500)));
         assert_eq!(parse("0"), Ok(Duration::ZERO));
         assert!(parse("5").is_err());
+        assert!(parse("1h-30m").is_err());
         assert!(parse("").is_err());
     }
 }

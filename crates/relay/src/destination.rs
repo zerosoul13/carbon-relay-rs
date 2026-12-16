@@ -5,16 +5,21 @@
 //! over a bounded channel and drops it when that is full or there is no connection.
 
 use std::io::{BufWriter, Read, Write};
-use std::net::TcpStream;
+use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crossbeam_channel::{Receiver, Sender, TrySendError, bounded, never, select, tick};
+use crossbeam_channel::{
+    Receiver, RecvTimeoutError, Sender, TrySendError, bounded, never, select, tick,
+};
 
 use crate::stats::{self, Counter};
 
 pub type Line = Arc<[u8]>;
+
+/// How long shutdown waits for a connection to take what is queued.
+const DRAIN_LIMIT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
@@ -68,6 +73,7 @@ struct Connection {
     /// Disconnects when the writer exits.
     closed: Receiver<()>,
     writer: JoinHandle<()>,
+    socket: TcpStream,
 }
 
 fn dial(address: &str, settings: &Settings) -> Option<Connection> {
@@ -83,6 +89,7 @@ fn dial(address: &str, settings: &Settings) -> Option<Connection> {
     let (peer_gone, peer) = bounded::<()>(0);
     // A closed peer is only noticed by reading; writes can keep succeeding for a while.
     let mut reader = stream.try_clone().ok()?;
+    let (socket, hang_up) = (stream.try_clone().ok()?, stream.try_clone().ok()?);
     thread::spawn(move || {
         let _held = peer_gone;
         let mut scratch = [0u8; 4096];
@@ -95,11 +102,14 @@ fn dial(address: &str, settings: &Settings) -> Option<Connection> {
         if let Err(error) = write_loop(stream, &inbox, &peer, flush, capacity) {
             eprintln!("dest {name}: write failed: {error}");
         }
+        // Releases the reader thread, which holds its own handle on the socket.
+        let _ = hang_up.shutdown(Shutdown::Both);
     });
     Some(Connection {
         queue,
         closed,
         writer,
+        socket,
     })
 }
 
@@ -172,8 +182,51 @@ fn run(settings: &Settings, points: &Receiver<Line>, stopped: &Receiver<()>) {
             }
         }
     }
-    if let Some(Connection { queue, writer, .. }) = connection {
-        drop(queue);
-        let _ = writer.join();
+    if let Some(connection) = connection {
+        drain(connection);
+    }
+}
+
+/// Lets the writer send what is queued, then cuts off a peer that will not take it.
+fn drain(connection: Connection) {
+    let Connection {
+        queue,
+        closed,
+        writer,
+        socket,
+    } = connection;
+    drop(queue);
+    if closed.recv_timeout(DRAIN_LIMIT) == Err(RecvTimeoutError::Timeout) {
+        eprintln!("shutdown: destination did not drain in time, discarding what is queued");
+        let _ = socket.shutdown(Shutdown::Both);
+    }
+    let _ = writer.join();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::time::Instant;
+
+    #[test]
+    fn stop_returns_even_when_the_peer_stops_reading() {
+        let sink = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let destination = Destination::start(Settings {
+            address: sink.local_addr().expect("address").to_string(),
+            instance: String::new(),
+            flush: Duration::from_millis(10),
+            reconnect: Duration::from_secs(60),
+            connection_buffer: 100,
+            io_buffer: 1024,
+        });
+        let _held_but_never_read = sink.accept().expect("accept");
+        thread::sleep(Duration::from_millis(100));
+        let line: Line = vec![b'x'; 64 * 1024].into();
+        (0..2000).for_each(|_| destination.send(line.clone()));
+
+        let start = Instant::now();
+        destination.stop();
+        assert!(start.elapsed() < DRAIN_LIMIT + Duration::from_secs(2));
     }
 }
