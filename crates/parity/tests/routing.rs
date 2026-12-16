@@ -20,13 +20,15 @@ fn assert_parity(routes: &str, sinks: usize) {
     );
     let actual = run(&subject_binary(), &scenario);
     for (i, (want, got)) in expected.iter().zip(&actual).enumerate() {
-        let first_difference = want.iter().zip(got).position(|(a, b)| a != b);
+        let at = want.iter().zip(got).take_while(|(a, b)| a == b).count();
+        let show = |lines: &[Vec<u8>]| lines.get(at).map(|l| l.escape_ascii().to_string());
         assert!(
             want == got,
-            "sink{i}: Oracle got {} lines, subject got {}, first difference at {:?}",
+            "sink{i}: Oracle got {} lines, subject got {}; line {at}: Oracle {:?}, subject {:?}",
             want.len(),
             got.len(),
-            first_difference
+            show(want),
+            show(got)
         );
     }
 }
