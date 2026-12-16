@@ -4,6 +4,7 @@
 use std::io::Read;
 use std::path::Path;
 
+use parity::random_lines;
 use parity::{
     Endpoint, Request, Scenario, corpus, oracle_binary, run_with_endpoint, subject_binary,
 };
@@ -149,10 +150,16 @@ fn posts_the_same_metrics_and_config() {
         "big.time 3 4294967295",
         "negative.zero -0 0",
         "bad.tag;k=~v 1 1700000000",
+        "signed.time 1 +1700000000",
+        "infinite.time 1 inf",
+        "signed.time 1 +1700000000",
+        "infinite.time 1 inf",
     ] {
         input.extend_from_slice(line.as_bytes());
         input.push(b'\n');
     }
+    input.extend(random_lines(11, 5_000));
+    input.extend(random_lines(11, 5_000));
     let want = posted(&oracle_binary(), &input);
     let got = posted(&subject_binary(), &input);
 
