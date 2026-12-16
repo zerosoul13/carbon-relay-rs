@@ -16,7 +16,6 @@ mod validate;
 
 use std::path::Path;
 use std::process::ExitCode;
-use std::thread;
 use std::time::Duration;
 
 use signal_hook::consts::{SIGINT, SIGTERM};
@@ -25,7 +24,7 @@ use signal_hook::iterator::Signals;
 use config::{Config, RouteConfig};
 use destination::Destination;
 use grafananet::GrafanaNet;
-use input::Protocol;
+use input::{Inputs, Protocol};
 use matcher::{Conditions, Matcher};
 use ring::Ring;
 use schemas::Schemas;
@@ -142,18 +141,19 @@ fn run(path: &str) -> Result<(), String> {
         );
     }
     let (plain, pickled) = config.read_timeouts()?;
+    let inputs = Inputs::default();
     for (protocol, address, timeout) in [
         (Protocol::Plain, &config.listen_addr, plain),
         (Protocol::Pickle, &config.pickle_addr, pickled),
     ] {
         if !address.is_empty() {
-            input::listen(protocol, address, timeout, &table)
+            inputs
+                .listen(protocol, address, timeout, &table)
                 .map_err(|e| format!("cannot listen on {address:?}: {e}"))?;
         }
     }
     signals.forever().next();
-    // Lines already being dispatched get a moment to reach their Destination.
-    thread::sleep(Duration::from_millis(100));
+    inputs.stop();
     table.stop();
     Ok(())
 }

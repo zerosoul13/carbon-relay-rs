@@ -92,11 +92,24 @@ impl DiskQueue {
             self.writer = Some((BufWriter::new(file), 0));
         }
         if let Some((out, written)) = &mut self.writer {
-            out.write_all(&length.to_le_bytes())?;
-            out.write_all(record)?;
+            let result = out
+                .write_all(&length.to_le_bytes())
+                .and_then(|()| out.write_all(record));
+            if let Err(error) = result {
+                // Part of the record may be on disk. Nothing more goes after it.
+                self.abandon_segment();
+                return Err(error);
+            }
             *written += size;
         }
         Ok(())
+    }
+
+    /// Stops writing the current segment, discarding what is buffered for it.
+    fn abandon_segment(&mut self) {
+        if let Some((out, _)) = self.writer.take() {
+            drop(out.into_parts());
+        }
     }
 
     /// Hands buffered records to the OS, which keeps them if this process is killed.
@@ -155,13 +168,19 @@ impl DiskQueue {
         };
         file.seek(SeekFrom::Start(self.read_offset))?;
         let mut length = [0; 4];
+        // Only a short file is a torn or unfinished record. Any other failure is returned,
+        // so that a segment is never deleted because it could not be read.
+        match file.read_exact(&mut length) {
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
+            result => result?,
+        }
+        let length = u32::from_le_bytes(length);
+        if length > MAX_RECORD {
+            return Ok(None);
+        }
         let mut record = Vec::new();
-        let complete = file.read_exact(&mut length).is_ok() && {
-            let length = u32::from_le_bytes(length);
-            length <= MAX_RECORD
-                && file.take(length.into()).read_to_end(&mut record)? == length as usize
-        };
-        Ok(complete.then_some(record))
+        file.take(length.into()).read_to_end(&mut record)?;
+        Ok((record.len() == length as usize).then_some(record))
     }
 
     /// Removes the record `peek` returned.
