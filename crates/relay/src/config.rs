@@ -1,12 +1,14 @@
 //! Upstream's TOML config, limited to what this Relay does. Anything else that would
 //! change delivery is an error.
 
+use std::path::Path;
 use std::time::Duration;
 
 use serde::Deserialize;
 
 use crate::destination::Settings;
 use crate::matcher::{Conditions, Matcher};
+use crate::spool::SpoolSettings;
 use crate::validate::{LegacyLevel, M20Level};
 
 #[derive(Debug, Default, Deserialize)]
@@ -156,7 +158,7 @@ impl RouteConfig {
 }
 
 /// `host:port[:instance]` followed by `option=value` words.
-pub fn destination(text: &str) -> Result<(Settings, Conditions), String> {
+pub fn destination(text: &str, spool_dir: &Path) -> Result<(Settings, Conditions), String> {
     let mut words = text.split_whitespace();
     let address = words.next().ok_or("addr not set for endpoint")?;
     let (address, instance) = match address.matches(':').count() {
@@ -171,8 +173,18 @@ pub fn destination(text: &str) -> Result<(Settings, Conditions), String> {
         connection_buffer: 30_000,
         io_buffer: 2_000_000,
         pickle: false,
+        spool: None,
     };
     let mut conditions = Conditions::default();
+    let mut spool = false;
+    let mut spooling = SpoolSettings {
+        dir: spool_dir.into(),
+        buffer: 10_000,
+        max_bytes_per_file: 200 * 1024 * 1024,
+        sync_every: 10_000,
+        sync_period: Duration::from_secs(1),
+        unspool_sleep: Duration::from_micros(10),
+    };
     for word in words {
         let (option, value) = word
             .split_once('=')
@@ -196,10 +208,20 @@ pub fn destination(text: &str) -> Result<(Settings, Conditions), String> {
             "connbuf" => settings.connection_buffer = number()?,
             "iobuf" => settings.io_buffer = number()?,
             "pickle" if value == "true" || value == "false" => settings.pickle = value == "true",
-            "spool" if value == "false" => {}
+            "spool" if value == "true" || value == "false" => spool = value == "true",
+            "spoolbuf" => spooling.buffer = number()?,
+            "spoolmaxbytesperfile" => spooling.max_bytes_per_file = number()? as u64,
+            "spoolsyncevery" => spooling.sync_every = number()? as u64,
+            "spoolsyncperiod" => spooling.sync_period = Duration::from_millis(number()? as u64),
+            "unspoolsleep" => spooling.unspool_sleep = Duration::from_micros(number()? as u64),
+            // Redelivery goes straight to disk here, so there is no pace to set.
+            "spoolsleep" => {
+                number()?;
+            }
             _ => return Err(format!("unsupported destination option {word:?}")),
         }
     }
+    settings.spool = spool.then_some(spooling);
     Ok((settings, conditions))
 }
 
@@ -233,7 +255,8 @@ mod tests {
 
     #[test]
     fn destination_with_instance_and_options() {
-        let (settings, conditions) = destination("h:2003:a prefix=x flush=5").expect("valid");
+        let (settings, conditions) =
+            destination("h:2003:a prefix=x flush=5", Path::new("/s")).expect("valid");
         assert_eq!(
             (settings.address.as_str(), settings.instance.as_str()),
             ("h:2003", "a")
@@ -243,9 +266,11 @@ mod tests {
     }
 
     #[test]
-    fn unmigrated_options_are_refused() {
-        assert!(destination("h:1 spool=true").is_err());
-        assert!(destination("h:1 spool=false pickle=false").is_ok());
+    fn spool_is_off_unless_asked_for() {
+        let spool = |text| destination(text, Path::new("/s")).expect("valid").0.spool;
+        assert!(spool("h:1 spool=false pickle=false").is_none());
+        assert_eq!(spool("h:1 spool=true spoolbuf=7").expect("on").buffer, 7);
+        assert!(destination("h:1 nonsense=1", Path::new("/s")).is_err());
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Black-box harness: runs a relay binary against fake carbon sinks and records what arrives.
 
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -40,8 +40,8 @@ struct Sink {
 }
 
 impl Sink {
-    fn start() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind sink");
+    fn start(port: u16) -> Self {
+        let listener = TcpListener::bind(("127.0.0.1", port)).expect("bind sink");
         let port = listener.local_addr().expect("sink address").port();
         let received = Arc::new(Mutex::new(Vec::new()));
         let connections = Arc::new(AtomicU32::new(0));
@@ -82,9 +82,19 @@ impl Drop for Relay {
     }
 }
 
+/// A port to hand to a process before it binds. Taken from below the ephemeral range, so
+/// that sinks and clients of parallel tests cannot be given it in the meantime.
 fn free_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind probe");
-    listener.local_addr().expect("probe address").port()
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    loop {
+        let offset = std::process::id() * 64 + NEXT.fetch_add(1, Ordering::SeqCst);
+        let port = 10_000 + (offset % 20_000) as u16;
+        if TcpListener::bind(("127.0.0.1", port)).is_ok()
+            && UdpSocket::bind(("127.0.0.1", port)).is_ok()
+        {
+            return port;
+        }
+    }
 }
 
 fn wait_until(limit: Duration, what: &str, mut done: impl FnMut() -> bool) {
@@ -104,10 +114,26 @@ pub struct Scenario<'a> {
     pub pickle: bool,
 }
 
+/// What happens to the sinks while the input is sent.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Outage {
+    /// They are up throughout.
+    #[default]
+    None,
+    /// They come up only after the input was sent.
+    Sinks,
+    /// As `Sinks`, and the relay is killed and restarted in between.
+    SinksAndRelayKill,
+}
+
 /// The lines each sink received, in arrival order.
 pub type Delivery = Vec<Vec<Vec<u8>>>;
 
 pub fn run(binary: &Path, scenario: &Scenario) -> Delivery {
+    run_with_outage(binary, scenario, Outage::None)
+}
+
+pub fn run_with_outage(binary: &Path, scenario: &Scenario, outage: Outage) -> Delivery {
     static RUN: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!(
         "parity-{}-{}",
@@ -116,11 +142,17 @@ pub fn run(binary: &Path, scenario: &Scenario) -> Delivery {
     ));
     std::fs::create_dir_all(&dir).expect("create run dir");
 
-    let sinks: Vec<Sink> = (0..scenario.sinks).map(|_| Sink::start()).collect();
+    // Sinks that are up from the start pick their own port. Late ones need it reserved.
+    let start_sinks = |ports: &[u16]| ports.iter().map(|p| Sink::start(*p)).collect::<Vec<_>>();
+    let early = (outage == Outage::None).then(|| start_sinks(&vec![0; scenario.sinks]));
+    let ports: Vec<u16> = match &early {
+        Some(sinks) => sinks.iter().map(|s| s.port).collect(),
+        None => (0..scenario.sinks).map(|_| free_port()).collect(),
+    };
     let (listen, pickle) = (free_port(), free_port());
     let mut routes = scenario.routes.to_string();
-    for (i, sink) in sinks.iter().enumerate() {
-        routes = routes.replace(&format!("{{sink{i}}}"), &sink.port.to_string());
+    for (i, port) in ports.iter().enumerate() {
+        routes = routes.replace(&format!("{{sink{i}}}"), &port.to_string());
     }
     let dir_text = dir.display();
     let config = format!(
@@ -140,33 +172,68 @@ graphite_interval = 10000
     );
     let config_path = dir.join("relay.ini");
     std::fs::write(&config_path, config).expect("write config");
-    let log = std::fs::File::create(dir.join("relay.log")).expect("create log");
-
-    let relay = Relay(
-        Command::new(binary)
-            .arg(&config_path)
-            .stdout(Stdio::from(log.try_clone().expect("clone log")))
-            .stderr(Stdio::from(log))
-            .spawn()
-            .expect("spawn relay"),
-    );
-
-    wait_until(STARTUP_LIMIT, "destinations to connect", || {
-        sinks
-            .iter()
-            .all(|s| s.connections.load(Ordering::SeqCst) > 0)
-    });
-    let mut client = None;
+    let start_relay = || {
+        let log = std::fs::File::options()
+            .create(true)
+            .append(true)
+            .open(dir.join("relay.log"))
+            .expect("open log");
+        Relay(
+            Command::new(binary)
+                .arg(&config_path)
+                .stdout(Stdio::from(log.try_clone().expect("clone log")))
+                .stderr(Stdio::from(log))
+                .spawn()
+                .expect("spawn relay"),
+        )
+    };
+    let connected = |sinks: &[Sink]| {
+        wait_until(STARTUP_LIMIT, "destinations to connect", || {
+            sinks
+                .iter()
+                .all(|s| s.connections.load(Ordering::SeqCst) > 0)
+        });
+    };
     let port = if scenario.pickle { pickle } else { listen };
-    wait_until(STARTUP_LIMIT, "input", || {
-        client = TcpStream::connect(("127.0.0.1", port)).ok();
-        client.is_some()
-    });
+    let open_input = || {
+        let mut client = None;
+        wait_until(STARTUP_LIMIT, "input", || {
+            client = TcpStream::connect(("127.0.0.1", port)).ok();
+            client.is_some()
+        });
+        client.expect("connected")
+    };
+
+    let mut relay = start_relay();
+    if let Some(sinks) = &early {
+        connected(sinks);
+    }
+    let mut client = open_input();
     // The sink sees the connection slightly before the relay marks the destination online.
     thread::sleep(Duration::from_millis(500));
-    let mut client = client.expect("connected");
-    client.write_all(scenario.input).expect("send input");
+    if let Err(error) = client.write_all(scenario.input) {
+        let log = std::fs::read_to_string(dir.join("relay.log")).unwrap_or_default();
+        let tail: Vec<&str> = log.lines().rev().take(15).collect();
+        panic!(
+            "send input to {binary:?} on port {port}: {error}\nrelay log, newest first: {tail:#?}"
+        );
+    }
     drop(client);
+
+    if outage == Outage::SinksAndRelayKill {
+        // Longer than the Spool's sync period.
+        thread::sleep(Duration::from_secs(3));
+        drop(relay);
+        relay = start_relay();
+        drop(open_input());
+    } else if outage == Outage::Sinks {
+        thread::sleep(Duration::from_secs(1));
+    }
+    let sinks = early.unwrap_or_else(|| {
+        let sinks = start_sinks(&ports);
+        connected(&sinks);
+        sinks
+    });
 
     let total = || {
         sinks
@@ -182,6 +249,7 @@ graphite_interval = 10000
         }
         since.elapsed() >= QUIET_PERIOD
     });
+
     // A second connection would interleave lines and make their order meaningless.
     for (i, sink) in sinks.iter().enumerate() {
         let count = sink.connections.load(Ordering::SeqCst);
