@@ -221,7 +221,7 @@ bad_metrics_max_age = "24h"
                 .expect("spawn relay"),
         )
     };
-    let connected = |sinks: &[Sink]| {
+    let connected = |relay: &mut Relay, sinks: &[Sink]| {
         let start = Instant::now();
         while !sinks
             .iter()
@@ -230,8 +230,9 @@ bad_metrics_max_age = "24h"
             if start.elapsed() >= STARTUP_LIMIT {
                 let log = std::fs::read_to_string(dir.join("relay.log")).unwrap_or_default();
                 let tail: Vec<&str> = log.lines().rev().take(8).collect();
+                let status = relay.0.try_wait();
                 panic!(
-                    "{binary:?} did not connect to its destinations; log, newest first: {tail:#?}"
+                    "relay status {status:?}; {binary:?} did not connect to its destinations; log, newest first: {tail:#?}"
                 );
             }
             thread::sleep(Duration::from_millis(50));
@@ -249,7 +250,7 @@ bad_metrics_max_age = "24h"
 
     let mut relay = start_relay();
     if let Some(sinks) = &early {
-        connected(sinks);
+        connected(&mut relay, sinks);
     }
     let mut client = open_input();
     // The sink sees the connection slightly before the relay marks the destination online.
@@ -285,7 +286,7 @@ bad_metrics_max_age = "24h"
     }
     let sinks = early.unwrap_or_else(|| {
         let sinks = start_sinks(&ports);
-        connected(&sinks);
+        connected(&mut relay, &sinks);
         sinks
     });
 
