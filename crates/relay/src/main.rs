@@ -2,11 +2,13 @@ mod config;
 mod destination;
 mod disk;
 mod duration;
+mod grafananet;
 mod imperatives;
 mod input;
 mod matcher;
 mod pickle;
 mod ring;
+mod schemas;
 mod spool;
 mod stats;
 mod table;
@@ -22,13 +24,37 @@ use signal_hook::iterator::Signals;
 
 use config::{Config, RouteConfig};
 use destination::Destination;
+use grafananet::GrafanaNet;
 use input::Protocol;
 use matcher::{Conditions, Matcher};
 use ring::Ring;
+use schemas::Schemas;
 use table::{Policy, Route, Table};
 
-fn build_route(config: &RouteConfig, spool_dir: &Path) -> Result<Route, String> {
+fn read(path: &str) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("could not read {path:?}: {e}"))
+}
+
+fn grafana_net(config: &RouteConfig, instance: &str) -> Result<GrafanaNet, String> {
+    if config.schemas_file.is_empty() {
+        return Err("invalid schemasFile: set it to the path of your storage-schemas.conf".into());
+    }
+    let schemas = Schemas::parse(&read(&config.schemas_file)?)?;
+    let aggregation = (!config.aggregation_file.is_empty())
+        .then(|| schemas::aggregation_text(&read(&config.aggregation_file)?))
+        .transpose()?;
+    GrafanaNet::start(config.grafana_net(instance), schemas, aggregation)
+}
+
+fn build_route(config: &RouteConfig, spool_dir: &Path, instance: &str) -> Result<Route, String> {
     let in_route = |e: String| format!("route {:?}: {e}", config.key);
+    if config.kind == "grafanaNet" {
+        return Ok(Route {
+            matcher: config.matcher().map_err(in_route)?,
+            policy: Policy::GrafanaNet(grafana_net(config, instance).map_err(in_route)?),
+            destinations: Vec::new(),
+        });
+    }
     let parsed = config
         .destinations
         .iter()
@@ -99,7 +125,7 @@ fn run(path: &str) -> Result<(), String> {
     let routes = config
         .route
         .iter()
-        .map(|r| build_route(r, Path::new(&config.spool_dir)))
+        .map(|r| build_route(r, Path::new(&config.spool_dir), &config.instance))
         .collect::<Result<_, _>>()?;
     let table = Table::new(
         routes,

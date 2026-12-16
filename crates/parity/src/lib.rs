@@ -1,5 +1,9 @@
 //! Black-box harness: runs a relay binary against fake carbon sinks and records what arrives.
 
+mod endpoint;
+
+pub use endpoint::{Endpoint, Request};
+
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
@@ -134,6 +138,22 @@ pub fn run(binary: &Path, scenario: &Scenario) -> Delivery {
 }
 
 pub fn run_with_outage(binary: &Path, scenario: &Scenario, outage: Outage) -> Delivery {
+    execute(binary, scenario, outage, &|| 0)
+}
+
+/// As `run`, for Routes that post to an `Endpoint`: delivery also settles on its traffic.
+pub fn run_with_endpoint(binary: &Path, scenario: &Scenario, endpoint: &Endpoint) -> Delivery {
+    execute(binary, scenario, Outage::None, &|| {
+        endpoint.bytes_received()
+    })
+}
+
+fn execute(
+    binary: &Path,
+    scenario: &Scenario,
+    outage: Outage,
+    other_traffic: &dyn Fn() -> usize,
+) -> Delivery {
     static RUN: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!(
         "parity-{}-{}",
@@ -240,6 +260,7 @@ graphite_interval = 10000
             .iter()
             .map(|s| s.received.lock().expect("sink lock").len())
             .sum::<usize>()
+            + other_traffic()
     };
     let (mut last, mut since) = (total(), Instant::now());
     wait_until(DELIVERY_LIMIT, "delivery to settle", || {

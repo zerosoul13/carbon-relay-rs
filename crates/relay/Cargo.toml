@@ -11,7 +11,9 @@ md-5 = "0.10"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 signal-hook = "0.3"
+snap = "1"
 toml = "0.8"
+ureq = "3"
 
 [lints]
 workspace = true
