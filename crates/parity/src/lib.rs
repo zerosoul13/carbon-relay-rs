@@ -1,0 +1,222 @@
+//! Black-box harness: runs a relay binary against fake carbon sinks and records what arrives.
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+const STARTUP_LIMIT: Duration = Duration::from_secs(10);
+/// Longer than the default destination flush interval (1s).
+const QUIET_PERIOD: Duration = Duration::from_millis(2500);
+const DELIVERY_LIMIT: Duration = Duration::from_secs(60);
+
+pub fn oracle_binary() -> PathBuf {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/oracle/carbon-relay-ng");
+    assert!(path.exists(), "Oracle missing: run scripts/build-oracle.sh");
+    path
+}
+
+/// The binary under test. Defaults to the Oracle, which checks the harness itself.
+pub fn subject_binary() -> PathBuf {
+    std::env::var_os("PARITY_SUBJECT").map_or_else(oracle_binary, PathBuf::from)
+}
+
+struct Sink {
+    port: u16,
+    received: Arc<Mutex<Vec<u8>>>,
+    connections: Arc<AtomicU32>,
+}
+
+impl Sink {
+    fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind sink");
+        let port = listener.local_addr().expect("sink address").port();
+        let received = Arc::new(Mutex::new(Vec::new()));
+        let connections = Arc::new(AtomicU32::new(0));
+        let (data, count) = (received.clone(), connections.clone());
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                count.fetch_add(1, Ordering::SeqCst);
+                let data = data.clone();
+                thread::spawn(move || {
+                    let mut chunk = [0u8; 8192];
+                    while let Ok(n @ 1..) = stream.read(&mut chunk) {
+                        data.lock()
+                            .expect("sink lock")
+                            .extend_from_slice(&chunk[..n]);
+                    }
+                });
+            }
+        });
+        Self {
+            port,
+            received,
+            connections,
+        }
+    }
+}
+
+struct Relay(Child);
+
+impl Drop for Relay {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn free_port() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind probe");
+    listener.local_addr().expect("probe address").port()
+}
+
+fn wait_until(limit: Duration, what: &str, mut done: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !done() {
+        assert!(start.elapsed() < limit, "timed out waiting for {what}");
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// One routing setup. `routes` is TOML in which `{sink0}`, `{sink1}`, ... are sink ports.
+pub struct Scenario<'a> {
+    pub routes: &'a str,
+    pub sinks: usize,
+    pub input: &'a [u8],
+}
+
+/// The lines each sink received, in arrival order.
+pub type Delivery = Vec<Vec<Vec<u8>>>;
+
+pub fn run(binary: &Path, scenario: &Scenario) -> Delivery {
+    static RUN: AtomicU32 = AtomicU32::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "parity-{}-{}",
+        std::process::id(),
+        RUN.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&dir).expect("create run dir");
+
+    let sinks: Vec<Sink> = (0..scenario.sinks).map(|_| Sink::start()).collect();
+    let listen = free_port();
+    let mut routes = scenario.routes.to_string();
+    for (i, sink) in sinks.iter().enumerate() {
+        routes = routes.replace(&format!("{{sink{i}}}"), &sink.port.to_string());
+    }
+    let dir_text = dir.display();
+    let config = format!(
+        r#"instance = "parity"
+listen_addr = "127.0.0.1:{listen}"
+spool_dir = "{dir_text}"
+pid_file = "{dir_text}/relay.pid"
+log_level = "info"
+bad_metrics_max_age = "24h"
+
+{routes}
+[instrumentation]
+graphite_addr = ""
+graphite_interval = 10000
+"#
+    );
+    let config_path = dir.join("relay.ini");
+    std::fs::write(&config_path, config).expect("write config");
+    let log = std::fs::File::create(dir.join("relay.log")).expect("create log");
+
+    let relay = Relay(
+        Command::new(binary)
+            .arg(&config_path)
+            .stdout(Stdio::from(log.try_clone().expect("clone log")))
+            .stderr(Stdio::from(log))
+            .spawn()
+            .expect("spawn relay"),
+    );
+
+    wait_until(STARTUP_LIMIT, "destinations to connect", || {
+        sinks
+            .iter()
+            .all(|s| s.connections.load(Ordering::SeqCst) > 0)
+    });
+    let mut client = None;
+    wait_until(STARTUP_LIMIT, "plaintext input", || {
+        client = TcpStream::connect(("127.0.0.1", listen)).ok();
+        client.is_some()
+    });
+    // The sink sees the connection slightly before the relay marks the destination online.
+    thread::sleep(Duration::from_millis(500));
+    let mut client = client.expect("connected");
+    client.write_all(scenario.input).expect("send input");
+    drop(client);
+
+    let total = || {
+        sinks
+            .iter()
+            .map(|s| s.received.lock().expect("sink lock").len())
+            .sum::<usize>()
+    };
+    let (mut last, mut since) = (total(), Instant::now());
+    wait_until(DELIVERY_LIMIT, "delivery to settle", || {
+        let now = total();
+        if now != last {
+            (last, since) = (now, Instant::now());
+        }
+        since.elapsed() >= QUIET_PERIOD
+    });
+    drop(relay);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    sinks
+        .iter()
+        .map(|s| {
+            let data = s.received.lock().expect("sink lock");
+            data.split(|b| *b == b'\n')
+                .filter(|l| !l.is_empty())
+                .map(<[u8]>::to_vec)
+                .collect()
+        })
+        .collect()
+}
+
+/// A deterministic mix of valid and invalid plaintext lines.
+pub fn corpus(series: usize) -> Vec<u8> {
+    let mut out = Vec::new();
+    for i in 0..series {
+        let line = format!(
+            "dc{}.host{}.cpu{}.user {} 1700000000\n",
+            i % 3,
+            i % 101,
+            i,
+            i % 97
+        );
+        out.extend_from_slice(line.as_bytes());
+    }
+    for odd in [
+        &b"tagged.series;b=2;a=1 1 1700000000"[..],
+        b"float.value 1.5e3 1700000000",
+        b"nan.value NaN 1700000000",
+        b"inf.value +Inf 1700000000",
+        b"hex.value 0x1p4 1700000000",
+        b"under_score.value 1_000 1700000000",
+        b"float.time 1 1700000000.5",
+        b"minus.time 1 -1",
+        b"two.fields 1",
+        b"four.fields 1 2 3",
+        b"bad.value abc 1700000000",
+        b"bad..dots 1 1700000000",
+        b".leading.dot 1 1700000000",
+        b"bad*char 1 1700000000",
+        b"bad.utf8.\xff\xfe 1 1700000000",
+        b"  padded.line   1   1700000000  ",
+        b"crlf.line 1 1700000000\r",
+        b"tab\tseparated 1 1700000000",
+        b"",
+    ] {
+        out.extend_from_slice(odd);
+        out.push(b'\n');
+    }
+    out
+}
