@@ -4,6 +4,19 @@ A Rust drop-in replacement for the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
 v1.5.22 (`e1c18be`). Status: **in migration, not ready for use**.
 
+## Run
+
+```sh
+docker compose up -d --wait   # relay plus two stand-in carbon backends
+./deploy/smoke.sh             # outage and kill -9 end to end, then tears down
+```
+
+The image takes an upstream `carbon-relay-ng.ini`: `carbon-relay /etc/carbon-relay-ng.ini`.
+
+Before replacing a Go relay, let it drain its disk spool; this one refuses to start on an
+undrained one. Out of scope, and refused at startup: aggregations, rewriters, blocklists,
+AMQP, and Kafka, Pub/Sub and CloudWatch routes. The admin and HTTP interfaces are ignored.
+
 Derived from carbon-relay-ng, Copyright 2012-2020 Grafana Labs, Dieter Plaetinck,
 Richard Crowley. See [LICENSE](LICENSE). This project is not affiliated with Grafana Labs.
 

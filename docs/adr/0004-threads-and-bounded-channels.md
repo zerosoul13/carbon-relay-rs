@@ -9,3 +9,9 @@ runtime.
 
 One thread per inbound connection, where Go uses a goroutine. If benchmarks with many
 concurrent senders show this does not hold up, this decision is revisited.
+
+## Amendment: the hand-off to a Destination is buffered
+
+Upstream's is unbuffered. As a rendezvous between two OS threads it parked and woke both
+for every Point, and made the Relay several times slower than upstream. It now holds 1024
+Points. A stop delivers what is in it. `bench/bench.py` gates CPU cost against upstream.

@@ -1,0 +1,32 @@
+# A relay and two stand-in carbon backends, each with a hard resource limit.
+x-sink: &sink
+  image: alpine/socat:1.8.0.3
+  command: ["-u", "TCP-LISTEN:2003,fork,reuseaddr", "OPEN:/tmp/received,creat,append"]
+  mem_limit: 64m
+  cpus: 0.25
+
+services:
+  relay:
+    image: ${RELAY_IMAGE:-carbon-relay-rs:dev}
+    build: .
+    ports: ["127.0.0.1:2003:2003", "127.0.0.1:2013:2013"]
+    volumes:
+      - ./deploy/relay.ini:/etc/carbon-relay-ng.ini:ro
+      - spool:/var/spool/carbon-relay-ng
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 512
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/2003"]
+      interval: 2s
+      retries: 15
+  sink-a: *sink
+  sink-b: *sink
+
+volumes:
+  spool:

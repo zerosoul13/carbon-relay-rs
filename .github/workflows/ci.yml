@@ -23,3 +23,9 @@ jobs:
       - run: cargo test --locked
         env:
           PARITY_SUBJECT: ${{ github.workspace }}/target/release/carbon-relay
+      - name: CPU cost against the Go relay
+        run: BENCH_LINES=1000000 BENCH_RUNS=3 python3 bench/bench.py
+      - name: Dependency advisories, licences and sources
+        uses: EmbarkStudios/cargo-deny-action@v2
+      - name: Container end to end
+        run: docker compose build relay && ./deploy/smoke.sh
