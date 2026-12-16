@@ -93,3 +93,30 @@ fn detects_a_different_ring() {
     };
     assert_ne!(deliver(HASHING), deliver(&HASHING.replace(":c\"", ":z\"")));
 }
+
+#[test]
+fn keys_match_regardless_of_case() {
+    assert_parity(
+        &SEND_ALL
+            .replace("type =", "Type =")
+            .replace("destinations =", "Destinations ="),
+        2,
+    );
+}
+
+#[test]
+fn capitalised_matcher_keys() {
+    let routes = r#"
+[[route]]
+key = "upper"
+type = "sendAllMatch"
+Prefix = "dc0."
+destinations = ["127.0.0.1:{sink0}"]
+
+[[route]]
+key = "rest"
+type = "sendAllMatch"
+destinations = ["127.0.0.1:{sink1}"]
+"#;
+    assert_parity(routes, 2);
+}
