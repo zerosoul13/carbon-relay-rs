@@ -1,0 +1,255 @@
+//! Upstream's TOML config, limited to what this Relay does. Anything else that would
+//! change delivery is an error.
+
+use std::time::Duration;
+
+use serde::Deserialize;
+
+use crate::destination::Settings;
+use crate::matcher::{Conditions, Matcher};
+use crate::validate::{LegacyLevel, M20Level};
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub instance: String,
+    pub listen_addr: String,
+    pub pickle_addr: String,
+    pub admin_addr: String,
+    pub http_addr: String,
+    pub spool_dir: String,
+    pub plain_read_timeout: Option<String>,
+    pub validation_level_legacy: LegacyLevel,
+    pub validation_level_m20: M20Level,
+    pub validate_order: bool,
+    pub route: Vec<RouteConfig>,
+    #[serde(rename = "blocklist")]
+    block_list: Vec<String>,
+    #[serde(rename = "blacklist")]
+    black_list: Vec<String>,
+    aggregation: Vec<toml::Value>,
+    rewriter: Vec<toml::Value>,
+    amqp: Amqp,
+    init: Init,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Amqp {
+    amqp_enabled: bool,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct Init {
+    cmds: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct RouteConfig {
+    pub key: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub prefix: String,
+    #[serde(rename = "notprefix")]
+    pub not_prefix: String,
+    pub substr: String,
+    pub sub: String,
+    #[serde(rename = "notsub")]
+    pub not_sub: String,
+    pub regex: String,
+    #[serde(rename = "notregex")]
+    pub not_regex: String,
+    pub destinations: Vec<String>,
+}
+
+/// Upstream expands only these variables and leaves any other `$NAME` as written.
+pub fn expand_variables(text: &str, lookup: impl Fn(&str) -> String) -> String {
+    [
+        "HOST",
+        "GRAFANA_NET_ADDR",
+        "GRAFANA_NET_API_KEY",
+        "GRAFANA_NET_USER_ID",
+    ]
+    .iter()
+    .fold(text.to_string(), |text, name| {
+        let value = lookup(name);
+        text.replace(&format!("${{{name}}}"), &value)
+            .replace(&format!("${name}"), &value)
+    })
+}
+
+/// TOML keys are case-insensitive upstream (`notPrefix`, `Notprefix`).
+fn lowercase_keys(value: toml::Value) -> toml::Value {
+    match value {
+        toml::Value::Table(table) => toml::Value::Table(
+            table
+                .into_iter()
+                .map(|(k, v)| (k.to_lowercase(), lowercase_keys(v)))
+                .collect(),
+        ),
+        toml::Value::Array(items) => {
+            toml::Value::Array(items.into_iter().map(lowercase_keys).collect())
+        }
+        other => other,
+    }
+}
+
+impl Config {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let value: toml::Value = text.parse().map_err(|e| format!("invalid config: {e}"))?;
+        let config: Self = lowercase_keys(value)
+            .try_into()
+            .map_err(|e| format!("invalid config: {e}"))?;
+        config.reject_unsupported()?;
+        Ok(config)
+    }
+
+    fn reject_unsupported(&self) -> Result<(), String> {
+        let unsupported = [
+            (
+                "blocklist",
+                !self.block_list.is_empty() || !self.black_list.is_empty(),
+            ),
+            ("aggregation", !self.aggregation.is_empty()),
+            ("rewriter", !self.rewriter.is_empty()),
+            ("amqp", self.amqp.amqp_enabled),
+            ("[init] cmds (not yet migrated)", !self.init.cmds.is_empty()),
+            (
+                "pickle_addr (not yet migrated)",
+                !self.pickle_addr.is_empty(),
+            ),
+        ];
+        match unsupported.iter().find(|(_, used)| *used) {
+            Some((name, _)) => Err(format!("unsupported config: {name}")),
+            None if self.instance.is_empty() => Err("instance identifier cannot be empty".into()),
+            None => Ok(()),
+        }
+    }
+
+    pub fn read_timeout(&self) -> Result<Duration, String> {
+        match self.plain_read_timeout.as_deref() {
+            None => Ok(Duration::from_secs(120)),
+            Some(text) => crate::duration::parse(text),
+        }
+    }
+}
+
+impl RouteConfig {
+    pub fn matcher(&self) -> Result<Matcher, String> {
+        Matcher::new(Conditions {
+            prefix: self.prefix.clone(),
+            not_prefix: self.not_prefix.clone(),
+            sub: if self.sub.is_empty() {
+                &self.substr
+            } else {
+                &self.sub
+            }
+            .clone(),
+            not_sub: self.not_sub.clone(),
+            regex: self.regex.clone(),
+            not_regex: self.not_regex.clone(),
+        })
+    }
+}
+
+/// `host:port[:instance]` followed by `option=value` words.
+pub fn destination(text: &str) -> Result<(Settings, Conditions), String> {
+    let mut words = text.split_whitespace();
+    let address = words.next().ok_or("addr not set for endpoint")?;
+    let (address, instance) = match address.matches(':').count() {
+        2 => address.rsplit_once(':').unwrap_or((address, "")),
+        _ => (address, ""),
+    };
+    let mut settings = Settings {
+        address: address.to_string(),
+        instance: instance.to_string(),
+        flush: Duration::from_millis(1000),
+        reconnect: Duration::from_millis(10_000),
+        connection_buffer: 30_000,
+        io_buffer: 2_000_000,
+    };
+    let mut conditions = Conditions::default();
+    for word in words {
+        let (option, value) = word
+            .split_once('=')
+            .ok_or_else(|| format!("unrecognized destination option {word:?}"))?;
+        let number = || {
+            value
+                .parse::<usize>()
+                .ok()
+                .filter(|n| *n > 0)
+                .ok_or_else(|| format!("{option} needs a positive number, got {value:?}"))
+        };
+        match option {
+            "prefix" => conditions.prefix = value.into(),
+            "notPrefix" => conditions.not_prefix = value.into(),
+            "sub" => conditions.sub = value.into(),
+            "notSub" => conditions.not_sub = value.into(),
+            "regex" => conditions.regex = value.into(),
+            "notRegex" => conditions.not_regex = value.into(),
+            "flush" => settings.flush = Duration::from_millis(number()? as u64),
+            "reconn" => settings.reconnect = Duration::from_millis(number()? as u64),
+            "connbuf" => settings.connection_buffer = number()?,
+            "iobuf" => settings.io_buffer = number()?,
+            "pickle" | "spool" if value == "false" => {}
+            _ => return Err(format!("unsupported destination option {word:?}")),
+        }
+    }
+    Ok((settings, conditions))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BASE: &str = "instance = \"a\"\n";
+
+    #[test]
+    fn out_of_scope_features_stop_startup() {
+        for extra in [
+            "blocklist = [\"prefix a\"]",
+            "[[rewriter]]\nold = \"a\"",
+            "[amqp]\namqp_enabled = true",
+        ] {
+            let error = Config::parse(&format!("{BASE}{extra}")).expect_err(extra);
+            assert!(error.starts_with("unsupported config"), "{error}");
+        }
+    }
+
+    #[test]
+    fn keys_are_case_insensitive() {
+        let text =
+            format!("{BASE}[[route]]\nkey = \"k\"\ntype = \"sendAllMatch\"\nnotPrefix = \"x\"");
+        assert_eq!(
+            Config::parse(&text).expect("valid").route[0].not_prefix,
+            "x"
+        );
+    }
+
+    #[test]
+    fn destination_with_instance_and_options() {
+        let (settings, conditions) = destination("h:2003:a prefix=x flush=5").expect("valid");
+        assert_eq!(
+            (settings.address.as_str(), settings.instance.as_str()),
+            ("h:2003", "a")
+        );
+        assert_eq!(settings.flush, Duration::from_millis(5));
+        assert_eq!(conditions.prefix, "x");
+    }
+
+    #[test]
+    fn unmigrated_options_are_refused() {
+        assert!(destination("h:1 spool=true").is_err());
+        assert!(destination("h:1 spool=false pickle=false").is_ok());
+    }
+
+    #[test]
+    fn only_known_variables_expand() {
+        assert_eq!(
+            expand_variables("${HOST} $HOST $x", |_| "h".into()),
+            "h h $x"
+        );
+    }
+}

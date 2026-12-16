@@ -1,0 +1,124 @@
+mod config;
+mod destination;
+mod duration;
+mod input;
+mod matcher;
+mod ring;
+mod stats;
+mod table;
+mod validate;
+
+use std::process::ExitCode;
+use std::thread;
+use std::time::Duration;
+
+use signal_hook::consts::{SIGINT, SIGTERM};
+use signal_hook::iterator::Signals;
+
+use config::{Config, RouteConfig};
+use destination::Destination;
+use matcher::{Conditions, Matcher};
+use ring::Ring;
+use table::{Policy, Route, Table};
+
+fn build_route(config: &RouteConfig) -> Result<Route, String> {
+    let in_route = |e: String| format!("route {:?}: {e}", config.key);
+    let parsed = config
+        .destinations
+        .iter()
+        .map(|d| config::destination(d))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(in_route)?;
+    let hashing = config.kind.starts_with("consistentHashing");
+    let minimum = if hashing { 2 } else { 1 };
+    if parsed.len() < minimum {
+        return Err(in_route(format!("needs at least {minimum} destinations")));
+    }
+    let matchers = || {
+        parsed
+            .iter()
+            .map(|(_, conditions)| Matcher::new(conditions.clone()))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let policy = match config.kind.as_str() {
+        "sendAllMatch" => Policy::All(matchers().map_err(in_route)?),
+        "sendFirstMatch" => Policy::First(matchers().map_err(in_route)?),
+        "consistentHashing" | "consistentHashing-v2" => {
+            if parsed.iter().any(|(_, c)| *c != Conditions::default()) {
+                return Err(in_route(
+                    "matchers are not allowed on hashed destinations".into(),
+                ));
+            }
+            let nodes: Vec<_> = parsed
+                .iter()
+                .map(|(s, _)| (s.address.as_str(), s.instance.as_str()))
+                .collect();
+            Policy::Hash(Ring::new(&nodes, config.kind.ends_with("-v2")))
+        }
+        other => return Err(in_route(format!("unsupported route type {other:?}"))),
+    };
+    let matcher = config.matcher().map_err(in_route)?;
+    Ok(Route {
+        matcher,
+        policy,
+        destinations: parsed
+            .into_iter()
+            .map(|(settings, _)| Destination::start(settings))
+            .collect(),
+    })
+}
+
+fn hostname() -> String {
+    let name = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
+    name.trim()
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn run(path: &str) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path:?}: {e}"))?;
+    let text = config::expand_variables(&text, |name| match name {
+        "HOST" => hostname(),
+        other => std::env::var(other).unwrap_or_default(),
+    });
+    let config = Config::parse(&text)?;
+    if !config.admin_addr.is_empty() || !config.http_addr.is_empty() {
+        eprintln!("warning: admin_addr and http_addr are not provided by this relay");
+    }
+    let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(|e| e.to_string())?;
+    let routes = config
+        .route
+        .iter()
+        .map(build_route)
+        .collect::<Result<_, _>>()?;
+    let table = Table::new(
+        routes,
+        config.validation_level_legacy,
+        config.validation_level_m20,
+        config.validate_order,
+    );
+    if !config.listen_addr.is_empty() {
+        input::listen(&config.listen_addr, config.read_timeout()?, &table)
+            .map_err(|e| format!("cannot listen on {:?}: {e}", config.listen_addr))?;
+    }
+    signals.forever().next();
+    // Lines already being dispatched get a moment to reach their Destination.
+    thread::sleep(Duration::from_millis(100));
+    table.stop();
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let path = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "/etc/carbon-relay-ng.ini".into());
+    match run(&path) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
