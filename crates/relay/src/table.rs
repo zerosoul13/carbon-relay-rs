@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::destination::{Destination, Line};
+use crate::grafananet::GrafanaNet;
 use crate::matcher::Matcher;
 use crate::ring::Ring;
 use crate::stats::{self, Counter};
@@ -15,6 +16,7 @@ pub enum Policy {
     /// The first Destination whose matcher accepts the line.
     First(Vec<Matcher>),
     Hash(Ring),
+    GrafanaNet(GrafanaNet),
 }
 
 pub struct Route {
@@ -26,6 +28,7 @@ pub struct Route {
 impl Route {
     fn dispatch(&self, line: &Line) {
         match &self.policy {
+            Policy::GrafanaNet(route) => route.send(line),
             // Destination matchers see the whole line, not only the name.
             Policy::All(matchers) => {
                 for (matcher, destination) in matchers.iter().zip(&self.destinations) {
@@ -112,9 +115,11 @@ impl Table {
 
     /// Flushes and stops every Destination.
     pub fn stop(&self) {
-        self.routes
-            .iter()
-            .flat_map(|r| &r.destinations)
-            .for_each(Destination::stop);
+        for route in &self.routes {
+            route.destinations.iter().for_each(Destination::stop);
+            if let Policy::GrafanaNet(grafana) = &route.policy {
+                grafana.stop();
+            }
+        }
     }
 }

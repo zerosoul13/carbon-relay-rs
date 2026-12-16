@@ -7,6 +7,7 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use crate::destination::Settings;
+use crate::grafananet;
 use crate::matcher::{Conditions, Matcher};
 use crate::spool::SpoolSettings;
 use crate::validate::{LegacyLevel, M20Level};
@@ -65,6 +66,33 @@ pub struct RouteConfig {
     #[serde(rename = "notregex")]
     pub not_regex: String,
     pub destinations: Vec<String>,
+    // grafanaNet only.
+    pub addr: String,
+    #[serde(rename = "apikey")]
+    pub api_key: String,
+    #[serde(rename = "schemasfile")]
+    pub schemas_file: String,
+    #[serde(rename = "aggregationfile")]
+    pub aggregation_file: String,
+    #[serde(rename = "orgid")]
+    pub org_id: i64,
+    #[serde(rename = "bufsize")]
+    pub buffer: usize,
+    #[serde(rename = "flushmaxnum")]
+    pub flush_max_points: usize,
+    #[serde(rename = "flushmaxwait")]
+    pub flush_max_wait: u64,
+    pub timeout: u64,
+    pub concurrency: usize,
+    #[serde(rename = "sslverify")]
+    pub verify_tls: Option<bool>,
+    pub blocking: bool,
+    /// Accepted and ignored, as upstream does for this Route.
+    pub spool: bool,
+    #[serde(rename = "errbackoffmin")]
+    pub backoff_min: u64,
+    #[serde(rename = "errbackofffactor")]
+    pub backoff_factor: f64,
 }
 
 /// Upstream expands only these variables and leaves any other `$NAME` as written.
@@ -148,6 +176,32 @@ impl Config {
 }
 
 impl RouteConfig {
+    /// Settings of a `grafanaNet` Route. Zero means upstream's default.
+    pub fn grafana_net(&self, instance: &str) -> grafananet::Settings {
+        fn or<T: Default + PartialEq>(value: T, default: T) -> T {
+            if value == T::default() {
+                default
+            } else {
+                value
+            }
+        }
+        grafananet::Settings {
+            address: self.addr.clone(),
+            api_key: self.api_key.clone(),
+            instance: instance.into(),
+            org_id: or(self.org_id, 1),
+            buffer: or(self.buffer, 10_000_000),
+            flush_max_points: or(self.flush_max_points, 5000),
+            flush_max_wait: Duration::from_millis(or(self.flush_max_wait, 500)),
+            timeout: Duration::from_millis(or(self.timeout, 10_000)),
+            concurrency: or(self.concurrency, 100),
+            verify_tls: self.verify_tls.unwrap_or(true),
+            blocking: self.blocking,
+            backoff_min: Duration::from_millis(or(self.backoff_min, 100)),
+            backoff_factor: or(self.backoff_factor, 1.5),
+        }
+    }
+
     pub fn matcher(&self) -> Result<Matcher, String> {
         Matcher::new(Conditions {
             prefix: self.prefix.clone(),
