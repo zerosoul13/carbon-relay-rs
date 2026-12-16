@@ -1,14 +1,17 @@
 mod config;
 mod destination;
+mod disk;
 mod duration;
 mod input;
 mod matcher;
 mod pickle;
 mod ring;
+mod spool;
 mod stats;
 mod table;
 mod validate;
 
+use std::path::Path;
 use std::process::ExitCode;
 use std::thread;
 use std::time::Duration;
@@ -23,12 +26,12 @@ use matcher::{Conditions, Matcher};
 use ring::Ring;
 use table::{Policy, Route, Table};
 
-fn build_route(config: &RouteConfig) -> Result<Route, String> {
+fn build_route(config: &RouteConfig, spool_dir: &Path) -> Result<Route, String> {
     let in_route = |e: String| format!("route {:?}: {e}", config.key);
     let parsed = config
         .destinations
         .iter()
-        .map(|d| config::destination(d))
+        .map(|d| config::destination(d, spool_dir))
         .collect::<Result<Vec<_>, _>>()
         .map_err(in_route)?;
     let hashing = config.kind.starts_with("consistentHashing");
@@ -60,13 +63,15 @@ fn build_route(config: &RouteConfig) -> Result<Route, String> {
         other => return Err(in_route(format!("unsupported route type {other:?}"))),
     };
     let matcher = config.matcher().map_err(in_route)?;
+    let destinations = parsed
+        .into_iter()
+        .map(|(settings, _)| Destination::start(&config.key, settings))
+        .collect::<Result<_, _>>()
+        .map_err(|e| in_route(e.to_string()))?;
     Ok(Route {
         matcher,
         policy,
-        destinations: parsed
-            .into_iter()
-            .map(|(settings, _)| Destination::start(settings))
-            .collect(),
+        destinations,
     })
 }
 
@@ -93,7 +98,7 @@ fn run(path: &str) -> Result<(), String> {
     let routes = config
         .route
         .iter()
-        .map(build_route)
+        .map(|r| build_route(r, Path::new(&config.spool_dir)))
         .collect::<Result<_, _>>()?;
     let table = Table::new(
         routes,
