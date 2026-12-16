@@ -102,10 +102,19 @@ fn lowercase_keys(value: toml::Value) -> toml::Value {
 impl Config {
     pub fn parse(text: &str) -> Result<Self, String> {
         let value: toml::Value = text.parse().map_err(|e| format!("invalid config: {e}"))?;
-        let config: Self = lowercase_keys(value)
+        let mut config: Self = lowercase_keys(value)
             .try_into()
             .map_err(|e| format!("invalid config: {e}"))?;
         config.reject_unsupported()?;
+        // Upstream applies the commands before the `[[route]]` tables.
+        let mut routes = config
+            .init
+            .cmds
+            .iter()
+            .map(|c| crate::imperatives::route(c))
+            .collect::<Result<Vec<_>, _>>()?;
+        routes.append(&mut config.route);
+        config.route = routes;
         Ok(config)
     }
 
@@ -118,7 +127,6 @@ impl Config {
             ("aggregation", !self.aggregation.is_empty()),
             ("rewriter", !self.rewriter.is_empty()),
             ("amqp", self.amqp.amqp_enabled),
-            ("[init] cmds (not yet migrated)", !self.init.cmds.is_empty()),
         ];
         match unsupported.iter().find(|(_, used)| *used) {
             Some((name, _)) => Err(format!("unsupported config: {name}")),
