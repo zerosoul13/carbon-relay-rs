@@ -1,16 +1,22 @@
+use std::collections::HashSet;
+
 use parity::{Scenario, corpus, oracle_binary, run, subject_binary};
 
+const SERIES: usize = 3000;
+
 fn assert_parity(routes: &str, sinks: usize) {
-    let input = corpus(3000);
+    let input = corpus(SERIES);
     let scenario = Scenario {
         routes,
         sinks,
         input: &input,
     };
     let expected = run(&oracle_binary(), &scenario);
+    let delivered: HashSet<&Vec<u8>> = expected.iter().flatten().collect();
     assert!(
-        expected.iter().any(|s| !s.is_empty()),
-        "Oracle delivered nothing"
+        delivered.len() >= SERIES,
+        "Oracle delivered only {} of the corpus",
+        delivered.len()
     );
     let actual = run(&subject_binary(), &scenario);
     for (i, (want, got)) in expected.iter().zip(&actual).enumerate() {
