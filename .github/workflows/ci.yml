@@ -21,4 +21,4 @@ jobs:
       - run: ./scripts/build-oracle.sh
       - run: cargo test --locked
         env:
-          PARITY_SUBJECT: oracle # replaced by the Rust binary once it can route
+          PARITY_SUBJECT: /bin/false # deliberately broken subject
