@@ -128,6 +128,8 @@ pub enum Outage {
     Sinks,
     /// As `Sinks`, and the relay is killed and restarted in between.
     SinksAndRelayKill,
+    /// The sinks are up, and the relay is sent SIGTERM as soon as the input is written.
+    TerminateRelay,
 }
 
 /// The lines each sink received, in arrival order.
@@ -164,7 +166,8 @@ fn execute(
 
     // Sinks that are up from the start pick their own port. Late ones need it reserved.
     let start_sinks = |ports: &[u16]| ports.iter().map(|p| Sink::start(*p)).collect::<Vec<_>>();
-    let early = (outage == Outage::None).then(|| start_sinks(&vec![0; scenario.sinks]));
+    let sinks_up = matches!(outage, Outage::None | Outage::TerminateRelay);
+    let early = sinks_up.then(|| start_sinks(&vec![0; scenario.sinks]));
     let ports: Vec<u16> = match &early {
         Some(sinks) => sinks.iter().map(|s| s.port).collect(),
         None => (0..scenario.sinks).map(|_| free_port()).collect(),
@@ -258,6 +261,15 @@ bad_metrics_max_age = "24h"
         drop(relay);
         relay = start_relay();
         drop(open_input());
+    } else if outage == Outage::TerminateRelay {
+        let status = Command::new("kill")
+            .arg(relay.0.id().to_string())
+            .status()
+            .expect("kill");
+        assert!(status.success(), "could not signal the relay");
+        wait_until(STARTUP_LIMIT, "the relay to exit", || {
+            relay.0.try_wait().expect("wait").is_some()
+        });
     } else if outage == Outage::Sinks {
         thread::sleep(Duration::from_secs(1));
     }

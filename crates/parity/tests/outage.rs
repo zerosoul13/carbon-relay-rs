@@ -47,3 +47,24 @@ fn sink_outage_loses_nothing() {
 fn relay_kill_during_an_outage_loses_nothing() {
     assert_nothing_lost(Outage::SinksAndRelayKill);
 }
+
+/// Everything written before SIGTERM must be delivered before the relay exits.
+#[test]
+fn termination_right_after_a_burst_loses_nothing() {
+    let input = corpus(100_000);
+    let routes = "[[route]]\nkey = \"all\"\ntype = \"sendAllMatch\"\ndestinations = [\"127.0.0.1:{sink0} connbuf=200000\"]\n";
+    let scenario = Scenario {
+        routes,
+        sinks: 1,
+        input: &input,
+        pickle: false,
+    };
+    let want = run_with_outage(&oracle_binary(), &scenario, Outage::None)
+        .concat()
+        .len();
+    let got = run_with_outage(&subject_binary(), &scenario, Outage::TerminateRelay)
+        .concat()
+        .len();
+    assert!(want > 100_000, "Oracle delivered {want}");
+    assert_eq!(want, got, "lines delivered");
+}

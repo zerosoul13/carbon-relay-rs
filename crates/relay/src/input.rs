@@ -1,10 +1,12 @@
 //! Plaintext and pickle listeners, each on TCP and UDP.
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
-use std::net::{TcpListener, UdpSocket};
-use std::sync::Arc;
+use std::net::{Shutdown, TcpListener, TcpStream, UdpSocket};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::pickle;
 use crate::table::Table;
@@ -29,42 +31,96 @@ fn handle(protocol: Protocol, source: impl Read, table: &Table) {
     }
 }
 
-pub fn listen(
-    protocol: Protocol,
-    address: &str,
-    read_timeout: Duration,
-    table: &Arc<Table>,
-) -> std::io::Result<()> {
-    let tcp = TcpListener::bind(address)?;
-    let udp = UdpSocket::bind(address)?;
+/// How long open connections get to deliver what they already sent, once told to stop.
+const SETTLE: Duration = Duration::from_millis(500);
+/// How long shutdown waits for their readers in all.
+const DRAIN_LIMIT: Duration = Duration::from_secs(10);
 
-    let shared = table.clone();
-    thread::spawn(move || {
-        for stream in tcp.incoming() {
-            let Ok(stream) = stream else {
-                thread::sleep(Duration::from_millis(500));
-                continue;
-            };
-            let timeout = (!read_timeout.is_zero()).then_some(read_timeout);
-            if stream.set_read_timeout(timeout).is_err() {
-                continue;
-            }
-            let table = shared.clone();
-            thread::spawn(move || handle(protocol, stream, &table));
-        }
-    });
+/// The inbound connections that are still being read.
+#[derive(Clone, Default)]
+pub struct Inputs {
+    open: Arc<Mutex<HashMap<u64, TcpStream>>>,
+    stopping: Arc<AtomicBool>,
+}
 
-    let shared = table.clone();
-    thread::spawn(move || {
-        let mut datagram = [0u8; 65535];
-        loop {
-            match udp.recv(&mut datagram) {
-                Ok(n) => handle(protocol, &datagram[..n], &shared),
-                Err(_) => thread::sleep(Duration::from_millis(500)),
-            }
+impl Inputs {
+    fn open(&self) -> MutexGuard<'_, HashMap<u64, TcpStream>> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wait(&self, limit: Duration) {
+        let start = Instant::now();
+        while !self.open().is_empty() && start.elapsed() < limit {
+            thread::sleep(Duration::from_millis(10));
         }
-    });
-    Ok(())
+    }
+
+    /// Refuses new connections and returns once those open have been read out.
+    pub fn stop(&self) {
+        self.stopping.store(true, Ordering::SeqCst);
+        self.wait(SETTLE);
+        // Unblocks idle readers; data already received can still be read.
+        for stream in self.open().values() {
+            let _ = stream.shutdown(Shutdown::Read);
+        }
+        self.wait(DRAIN_LIMIT);
+    }
+
+    pub fn listen(
+        &self,
+        protocol: Protocol,
+        address: &str,
+        read_timeout: Duration,
+        table: &Arc<Table>,
+    ) -> std::io::Result<()> {
+        let tcp = TcpListener::bind(address)?;
+        let udp = UdpSocket::bind(address)?;
+
+        let (inputs, shared) = (self.clone(), table.clone());
+        thread::spawn(move || {
+            let mut pause = Duration::from_millis(500);
+            for (id, stream) in tcp.incoming().enumerate() {
+                let stream = match stream {
+                    Ok(stream) => stream,
+                    Err(error) => {
+                        eprintln!("input: accept failed, retrying in {pause:?}: {error}");
+                        thread::sleep(pause);
+                        pause = (pause * 2).min(Duration::from_secs(60));
+                        continue;
+                    }
+                };
+                pause = Duration::from_millis(500);
+                if inputs.stopping.load(Ordering::SeqCst) {
+                    continue;
+                }
+                let timeout = (!read_timeout.is_zero()).then_some(read_timeout);
+                let (Ok(()), Ok(handle)) = (stream.set_read_timeout(timeout), stream.try_clone())
+                else {
+                    continue;
+                };
+                // Listeners of both protocols share the map, so ids must not collide.
+                let id = (id as u64) << 1 | u64::from(matches!(protocol, Protocol::Pickle));
+                inputs.open().insert(id, handle);
+                let (inputs, table) = (inputs.clone(), shared.clone());
+                thread::spawn(move || {
+                    self::handle(protocol, stream, &table);
+                    inputs.open().remove(&id);
+                });
+            }
+        });
+
+        let shared = table.clone();
+        thread::spawn(move || {
+            let mut datagram = [0u8; 65535];
+            loop {
+                match udp.recv(&mut datagram) {
+                    Ok(n) => handle(protocol, &datagram[..n], &shared),
+                    Err(_) => thread::sleep(Duration::from_millis(500)),
+                }
+            }
+        });
+        Ok(())
+    }
 }
 
 /// Splits like Go's `ScanLines`: one trailing `\r` is removed and a final line needs no `\n`.
