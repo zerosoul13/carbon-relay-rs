@@ -11,6 +11,25 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check out README Proof Wall gate
+        uses: actions/checkout@v4
+        with:
+          repository: zerosoul13/graphite-rs-stack
+          ref: main
+          path: .proof-stack
+      - name: Proof-freshness gate
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -eu
+          args="--stack-dir .proof-stack --component relay --component-dir . --offline"
+          if [ -n "${BASE_REF:-}" ]; then
+            git fetch --no-tags --quiet origin "refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+            args="$args --base-ref origin/${BASE_REF}"
+          fi
+          python3 .proof-stack/scripts/proof_freshness.py $args
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
