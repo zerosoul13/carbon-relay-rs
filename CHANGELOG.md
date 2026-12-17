@@ -9,6 +9,11 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 - Compatibility matrix and operational callouts in `README.md`, covering
   supported, parity-tested, deliberately different, out-of-scope and gap areas.
+- Versioned drop-in contract (`docs/contract/drop-in.md`) and executable witness
+  tests (`crates/parity/tests/drop_in_contract.rs`) for the known gaps: spool
+  format refusal, missing pid/admin/HTTP, fail-closed out-of-scope config,
+  omitted timers/histograms/gauges, connection thread scaling and outage burst
+  intake.
 - This changelog.
 
 ### Changed
