@@ -65,6 +65,8 @@ See [bench/README.md](bench/README.md) for the methodology.
 Before replacing a Go relay, let it drain its disk spool; this one refuses to start on an
 undrained one. Out of scope, and refused at startup: aggregations, rewriters, blocklists,
 AMQP, and Kafka, Pub/Sub and CloudWatch routes. The admin and HTTP interfaces are ignored.
+Use the [cutover kit](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/cutover/README.md)
+to audit the existing config, drain/replay the Go spool, shadow traffic and plan rollback.
 
 ## Compatibility matrix
 
@@ -125,11 +127,44 @@ proof, so no row is **Proven drop-in**.
   pending)** or **Partial**, missing surfaces are **Gap**, and contract exclusions are
   **Out of scope**.
 
+### Cutover kit
+
+Before switching an existing Go deployment, use the
+[cutover kit](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/cutover/README.md):
+a checklist plus runnable tools in `graphite-rs-stack` that surface known differences
+before traffic moves.
+
+- **Config compatibility auditor** —
+  [`scripts/audit_config.py`](https://github.com/zerosoul13/graphite-rs-stack/blob/main/scripts/audit_config.py):
+  reads relay TOML, go-carbon TOML and legacy graphite-api YAML/Python configs and
+  reports every option as `accepted`, `mapped`, `inert` or `rejected` with named
+  errors; exits non-zero on any rejection (including unknown relay options the parser
+  would otherwise ignore). Run it on this relay's `deploy/relay.ini` or your own config:
+  `python3 scripts/audit_config.py --kind relay /etc/carbon-relay-ng.ini`.
+- **Go spool drain/replay** —
+  [`scripts/go_spool.py`](https://github.com/zerosoul13/graphite-rs-stack/blob/main/scripts/go_spool.py)
+  and the [spool runbook](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/cutover/spool-drain-and-replay.md):
+  inspect `nsqd.DiskQueue` metadata, drain through Go, or replay the Go spool to a
+  Carbon plaintext endpoint before starting this relay (ADR 0002).
+- **Shadow and rollback** —
+  [dual-run comparison and rollback steps](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/cutover/shadow-and-rollback.md):
+  what to compare (delivered bytes, counters, outage behavior), pass criteria and the
+  reverse switch.
+- **ClickHouse retention and backfill** —
+  [retention/TTL mapping and backfill plan](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/cutover/clickhouse-retention-backfill.md):
+  aligns `storage-schemas.conf`, ClickHouse TTL/rollups and Whisper/Go-spool backfill.
+
+The auditor and spool tools are tested in the stack CI (`scripts/audit_config.py`
+against starter configs and fixtures; `tests/test_cutover_audit.py`,
+`tests/test_cutover_spool.py`). The spool parser is verified against Go-format
+fixtures; a live Go-spool round trip is not yet in CI.
+
 ### Callouts
 
 1. **Drain the Go spool before cutover.** The Rust relay uses a different on-disk
    spool format and refuses to start when it finds an undrained Go spool
-   (`docs/adr/0002-new-spool-format.md`).
+   (`docs/adr/0002-new-spool-format.md`). Use the
+   [spool drain and replay guide](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/cutover/spool-drain-and-replay.md).
 2. **Out-of-scope config fails closed.** Aggregation, rewriters, blocklists,
    AMQP, and Kafka/Pub/Sub/CloudWatch routes stop startup with a named error
    instead of being silently ignored.
