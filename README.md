@@ -179,3 +179,13 @@ Richard Crowley. See [LICENSE](LICENSE). This project is not affiliated with Gra
 - Language of the domain: [GLOSSARY.md](GLOSSARY.md)
 - Decisions: [docs/adr](docs/adr)
 - Work: GitHub issues
+
+## Releasing
+
+Component tags (`vMAJOR.MINOR.PATCH`) are gated by the shared
+[release gate checklist](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/release-gate.md)
+and reusable workflow: `.github/workflows/release.yml` calls
+`graphite-rs-stack/.github/workflows/component-release.yml`, which verifies
+version/CHANGELOG/stack-pin consistency and runs every proof-bar gate before
+publishing release notes (with provenance and known gaps), binaries, SBOM and
+the container image. See [CHANGELOG.md](CHANGELOG.md) for the release history.
