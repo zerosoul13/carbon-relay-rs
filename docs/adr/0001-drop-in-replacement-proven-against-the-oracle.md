@@ -1,5 +1,12 @@
 # Drop-in replacement, proven against the Go Oracle
 
+> **Status note (BRO-14, 2026-12-17):** "Proven" in this historical title means
+> parity testing against the Go oracle under ADR 0001's decision criterion; no Lean
+> implementation-refinement proof exists yet. The current drop-in status of the relay
+> is **Partial — Tested (proof pending)**, and no compatibility row is **Proven
+> drop-in**. See the README compatibility matrix, `docs/plan/lean-drop-in-proofs.md`,
+> and `docs/contract/drop-in.md`.
+
 The Relay replaces upstream carbon-relay-ng v1.5.22 (`e1c18be`) for ingestion and delivery:
 plaintext (TCP, UDP) and pickle Inputs, `sendAllMatch`, `sendFirstMatch`,
 `consistentHashing`, `consistentHashing-v2` and `grafanaNet` Routes, carbon Destinations,
