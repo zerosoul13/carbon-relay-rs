@@ -1,11 +1,30 @@
 # carbon-relay-rs
 
-A Rust drop-in replacement for the ingestion and delivery paths of
+A Rust port of the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
-v1.5.22 (`e1c18be`). Status: released; behaviour is compared with that version in CI. Not yet run against real
-Grafana Cloud or production traffic, so shadow your Go relay before cutting over. Internal
-timers, histograms and meters are not reported to Graphite yet; native Prometheus metrics
-are available when `prometheus_addr` is set.
+v1.5.22 (`e1c18be`), for the Brownfield Graphite stack.
+
+**Status: Released — Partial slice, Tested (proof pending); not a proven drop-in replacement.**
+Behaviour is compared with the pinned Go oracle by parity tests in CI, but the Lean 4
+implementation-refinement proofs required for **Proven drop-in** are planned and not yet
+written (`docs/plan/lean-drop-in-proofs.md`, issue #40), and named gaps remain listed
+below. Not yet run against real Grafana Cloud or production traffic, so shadow your Go
+relay before cutting over. Internal timers, histograms and meters are not reported to
+Graphite yet; native Prometheus metrics are available when `prometheus_addr` is set.
+
+### Proof status vocabulary
+
+Shared across the Brownfield component READMEs (README Proof Wall, BRO-10):
+
+| Status | Meaning |
+| --- | --- |
+| **Proven drop-in** | Pinned-oracle parity/conformance evidence **and** a Lean 4 implementation-refinement proof linking the Rust code to the contract model. |
+| **Tested (proof pending)** | Behaviour matches the pinned oracle under recorded parity/conformance or focused tests; the Lean implementation-refinement proof is not yet written. |
+| **Partial** | Some cases are tested, with named gaps or limits in the row. |
+| **Gap** | Required or claimed behaviour is missing or not verified. |
+| **Out of scope** | Explicitly excluded from the drop-in claim (ADR or contract exclusion). |
+
+No row in this repository is currently **Proven drop-in**.
 
 ## Run
 
@@ -49,45 +68,62 @@ AMQP, and Kafka, Pub/Sub and CloudWatch routes. The admin and HTTP interfaces ar
 
 ## Compatibility matrix
 
-Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). “Parity tested” means
-`crates/parity` runs both binaries side by side and compares the bytes delivered.
+Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). This is the proof-status
+table for the relay contract clauses (`docs/contract/drop-in.md`). “Parity tested” means
+`crates/parity` runs both binaries side by side and compares the bytes delivered; parity
+is test evidence, not a Lean proof. No clause currently has a Lean implementation-refinement
+proof, so no row is **Proven drop-in**.
 
-| Area | Capability | Go Oracle | Rust relay | Compatibility |
+| Area | Capability | Go Oracle | Rust relay | Status |
 | --- | --- | --- | --- | --- |
-| Input | Plaintext over TCP and UDP | Yes | Yes | Parity tested (`routing`, `criteria`, `differential`) |
-| Input | Pickle input framing and decoding | Yes | Yes | Parity tested (`pickle`) |
-| Input | 64 KiB plaintext line limit; oversized line closes the connection | Yes | Yes | Parity tested (`criteria::input_framing_matches`) |
-| Input | Read timeouts (2 min defaults) | Yes | Yes | Implemented; not separately parity-gated |
-| Routing | `sendAllMatch`, `sendFirstMatch` | Yes | Yes | Parity tested (`routing`) |
-| Routing | `consistentHashing`, `consistentHashing-v2` | Yes | Yes | Parity tested, including collisions (`routing`, `criteria`) |
-| Routing | `grafanaNet` route (msgpack/snappy batches, config uploads, sharding, backoff) | Yes | Yes | Parity tested (`grafananet`) |
-| Matchers | `prefix`, `notPrefix`, `sub`, `notSub`, `regex`, `notRegex` | Yes | Yes | Parity tested, including RE2 and non-UTF-8 (`criteria`) |
-| Validation | Legacy `strict`/`medium`/`none`, M20 `medium`/`none`, `validate_order` | Yes | Yes | Parity tested with differential fuzzing (`differential`) |
-| Config | TOML keys are case-insensitive | Yes | Yes | Parity tested (`routing`) |
-| Config | Variable expansion (`$HOST`, `$GRAFANA_NET_*`; unknown variables stay literal) | Yes | Yes | Unit tested (`config::only_known_variables_expand`) |
-| Config | `[init]` `addRoute` commands for supported route types | Yes | Yes | Parity tested (`routing`, `grafananet`) |
-| Config | Destination options (`flush`, `reconn`, `connbuf`, `iobuf`, `pickle`, `spool*`, `unspoolsleep`, `spoolsleep`) | Yes | Yes | Supported; `spoolsleep` is accepted and ignored on replay (ADR 0005) |
-| Config | `admin_addr`, `http_addr` | Yes | Ignored with a warning | Not provided (ADR 0001) |
-| Config | `log_level`, `pid_file`, `max_procs`, `bad_metrics_max_age` | Yes | Accepted and ignored | Gap |
-| Destination | Pickle destination encoding | Yes | Yes | Parity tested (`pickle`) |
-| Delivery | Reconnect after a backend outage and replay spooled Points | Yes | Yes | Parity tested (`outage`) |
-| Delivery | Concurrent peer-close detection and write/flush error accounting | Yes | Yes | Implemented; not separately parity-gated |
-| Delivery | Graceful shutdown drains inputs and flushes destinations | Yes | Yes | Parity tested (`outage::termination_right_after_a_burst_loses_nothing`) |
-| Spool | Disk-backed outage replay, at-least-once delivery, kill -9 recovery | Yes | Yes | Parity tested (`outage::sink_outage_loses_nothing`, `outage::relay_kill_during_an_outage_loses_nothing`) |
-| Spool | On-disk spool format and cross-version migration | `nsqd.DiskQueue` format | Own segment format | Deliberately incompatible (ADR 0002): drain the Go spool before cutover |
-| Spool | Burst intake during an outage | 10-slot intake; drops on burst | 10,000-point intake by default; replay never dropped | Deliberate difference (ADR 0005) |
-| Instrumentation | Counters reported to Graphite under upstream names | Yes | Yes | Parity tested (`instrumentation`) |
-| Instrumentation | Timers, histograms, meters and other gauges | Yes | Not reported yet (two memory gauges only) | Gap |
-| Observability | Native Prometheus `/metrics` endpoint | No | Yes, when `prometheus_addr` is set | Additive extension; shared stack metric contract |
-| Interfaces | Telnet admin interface and HTTP UI | Yes | Not provided | Out of scope (ADR 0001) |
-| Interfaces | Bad-metric retention and inspection | Yes | Not stored (`bad_metrics_max_age` ignored) | Not provided |
-| CLI | Config path argument and `version` subcommand | Yes | Yes | Supported |
-| CLI | CPU/memory profiling flags and pprof endpoints | Yes | Not provided | Out of scope |
-| Features | Aggregation, rewriters, blocklists | Yes | Refused at startup | Out of scope by design (ADR 0001) |
-| Features | AMQP input; Kafka, Pub/Sub, CloudWatch routes | Yes | Refused at startup | Out of scope by design (ADR 0001) |
-| Features | GrafanaNet `spool=true` | Accepted and ignored | Accepted and ignored | Same as upstream |
-| Runtime | Inbound connection concurrency | Goroutine per connection | OS thread per connection | Deliberate difference (ADR 0004) |
-| Performance | Steady-load, saturated-throughput and spooled-outage baseline | Reference numbers | Comparison numbers | Saturated throughput 2.67x; CPU per line 54% lower steady, 61% lower saturated, 32% lower outage; peak RSS 95% lower steady, 98% lower saturated, 75% lower outage ([benchmark PR #37](https://github.com/zerosoul13/carbon-relay-rs/pull/37)) |
+| Input | Plaintext over TCP and UDP | Yes | Yes | **Tested (proof pending)** — parity (`routing`, `criteria`, `differential`) |
+| Input | Pickle input framing and decoding | Yes | Yes | **Tested (proof pending)** — parity (`pickle`) |
+| Input | 64 KiB plaintext line limit; oversized line closes the connection | Yes | Yes | **Tested (proof pending)** — parity (`criteria::input_framing_matches`) |
+| Input | Read timeouts (2 min defaults) | Yes | Yes | **Partial** — implemented; not separately parity-gated |
+| Routing | `sendAllMatch`, `sendFirstMatch` | Yes | Yes | **Tested (proof pending)** — parity (`routing`) |
+| Routing | `consistentHashing`, `consistentHashing-v2` | Yes | Yes | **Tested (proof pending)** — parity, including collisions (`routing`, `criteria`) |
+| Routing | `grafanaNet` route (msgpack/snappy batches, config uploads, sharding, backoff) | Yes | Yes | **Tested (proof pending)** — parity (`grafananet`) |
+| Matchers | `prefix`, `notPrefix`, `sub`, `notSub`, `regex`, `notRegex` | Yes | Yes | **Tested (proof pending)** — parity, including RE2 and non-UTF-8 (`criteria`) |
+| Validation | Legacy `strict`/`medium`/`none`, M20 `medium`/`none`, `validate_order` | Yes | Yes | **Tested (proof pending)** — parity with differential fuzzing (`differential`) |
+| Config | TOML keys are case-insensitive | Yes | Yes | **Tested (proof pending)** — parity (`routing`) |
+| Config | Variable expansion (`$HOST`, `$GRAFANA_NET_*`; unknown variables stay literal) | Yes | Yes | **Tested (proof pending)** — unit test (`config::only_known_variables_expand`); not parity-gated |
+| Config | `[init]` `addRoute` commands for supported route types | Yes | Yes | **Tested (proof pending)** — parity (`routing`, `grafananet`) |
+| Config | Destination options (`flush`, `reconn`, `connbuf`, `iobuf`, `pickle`, `spool*`, `unspoolsleep`, `spoolsleep`) | Yes | Yes | **Partial** — supported; `spoolsleep` is accepted and ignored on replay (ADR 0005) |
+| Config | `admin_addr`, `http_addr` | Yes | Ignored with a warning | **Out of scope** — not provided (ADR 0001) |
+| Config | `log_level`, `pid_file`, `max_procs`, `bad_metrics_max_age` | Yes | Accepted and ignored | **Gap** — parsed without effect |
+| Destination | Pickle destination encoding | Yes | Yes | **Tested (proof pending)** — parity (`pickle`) |
+| Delivery | Reconnect after a backend outage and replay spooled Points | Yes | Yes | **Tested (proof pending)** — parity (`outage`) |
+| Delivery | Concurrent peer-close detection and write/flush error accounting | Yes | Yes | **Partial** — implemented; not separately parity-gated |
+| Delivery | Graceful shutdown drains inputs and flushes destinations | Yes | Yes | **Tested (proof pending)** — parity (`outage::termination_right_after_a_burst_loses_nothing`) |
+| Spool | Disk-backed outage replay, at-least-once delivery, kill -9 recovery | Yes | Yes | **Tested (proof pending)** — parity (`outage::sink_outage_loses_nothing`, `outage::relay_kill_during_an_outage_loses_nothing`) |
+| Spool | On-disk spool format and cross-version migration | `nsqd.DiskQueue` format | Own segment format | **Out of scope** — deliberately incompatible (ADR 0002); drain the Go spool before cutover |
+| Spool | Burst intake during an outage | 10-slot intake; drops on burst | 10,000-point intake by default; replay never dropped | **Out of scope** — deliberate difference (ADR 0005) |
+| Instrumentation | Counters reported to Graphite under upstream names | Yes | Yes | **Tested (proof pending)** — parity (`instrumentation`) |
+| Instrumentation | Timers, histograms, meters and other gauges | Yes | Not reported yet (two memory gauges only) | **Gap** — not reported to Graphite |
+| Observability | Native Prometheus `/metrics` endpoint | No | Yes, when `prometheus_addr` is set | **Out of scope** — additive extension outside the drop-in contract; shared stack metric contract (tested) |
+| Interfaces | Telnet admin interface and HTTP UI | Yes | Not provided | **Out of scope** — ADR 0001 |
+| Interfaces | Bad-metric retention and inspection | Yes | Not stored (`bad_metrics_max_age` ignored) | **Gap** — not provided |
+| CLI | Config path argument and `version` subcommand | Yes | Yes | **Partial** — works; no dedicated parity/test evidence cited |
+| CLI | CPU/memory profiling flags and pprof endpoints | Yes | Not provided | **Out of scope** |
+| Features | Aggregation, rewriters, blocklists | Yes | Refused at startup | **Out of scope** — by design (ADR 0001) |
+| Features | AMQP input; Kafka, Pub/Sub, CloudWatch routes | Yes | Refused at startup | **Out of scope** — by design (ADR 0001) |
+| Features | GrafanaNet `spool=true` | Accepted and ignored | Accepted and ignored | **Partial** — same as upstream; no dedicated test cited |
+| Runtime | Inbound connection concurrency | Goroutine per connection | OS thread per connection | **Out of scope** — deliberate difference (ADR 0004) |
+| Performance | Steady-load, saturated-throughput and spooled-outage baseline | Reference numbers | Comparison numbers | **Out of scope** — benchmarked separately; saturated throughput 2.67x; CPU per line 54% lower steady, 61% lower saturated, 32% lower outage; peak RSS 95% lower steady, 98% lower saturated, 75% lower outage ([benchmark PR #37](https://github.com/zerosoul13/carbon-relay-rs/pull/37)) |
+
+### Proof status summary
+
+- **Lean implementation refinement:** not started. `docs/plan/lean-drop-in-proofs.md`
+  (issue #40) defines the contract, pure-core model, implementation link, and
+  state-machine proof plan; no Lean proofs for the relay exist yet.
+- **Executable parity:** `crates/parity` runs the Go oracle and Rust relay side by side
+  for the scenarios cited above. Parity tests are evidence, not proof.
+- **Open in-contract gaps:** `log_level`, `pid_file`, `max_procs`, `bad_metrics_max_age`,
+  read-timeout parity, peer-close/error-accounting parity, and timers/histograms/gauges
+  (`docs/contract/drop-in.md` §5 and `crates/parity/tests/drop_in_contract.rs`).
+- **Status:** no clause is **Proven drop-in**; tested surfaces are **Tested (proof
+  pending)** or **Partial**, missing surfaces are **Gap**, and contract exclusions are
+  **Out of scope**.
 
 ### Callouts
 
