@@ -1,0 +1,1375 @@
+{
+  "schema": 1,
+  "environment": {
+    "generated_at": "2026-12-17T02:10:15+00:00",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "machine": "x86_64",
+    "cpu_model": "AMD Ryzen 7 5700G with Radeon Graphics",
+    "cpu_count": 16,
+    "python": "3.14.0",
+    "git_commit": "9e4fa755340d121e757e1c57a6a66b1b8c0a6231",
+    "git_dirty": true,
+    "loadavg_start": [
+      4.52734375,
+      4.08984375,
+      4.0595703125
+    ],
+    "binaries": {
+      "go": {
+        "path": "target/oracle/carbon-relay-ng",
+        "version": "carbon-relay-ng unknown (built with go1.26.12)",
+        "sha256": "c0cac118eaab598282d2614940214d43d1a90e922fda79409e99ef699d24d76c"
+      },
+      "rust": {
+        "path": "target/release/carbon-relay",
+        "version": "carbon-relay-rs 0.1.2",
+        "sha256": "5a6103de1b2cd55f9bea4b886f77226f5adc1905e1f02303bbd80cfbd508031a"
+      }
+    },
+    "loadavg_end": [
+      3.60498046875,
+      5.27099609375,
+      4.66650390625
+    ]
+  },
+  "config": {
+    "relay_cpus": [
+      0,
+      1
+    ],
+    "loadgen_cpus": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "runs": 3,
+    "scenarios": [
+      "steady",
+      "throughput",
+      "outage"
+    ]
+  },
+  "scenarios": [
+    {
+      "name": "steady",
+      "description": "Fixed 50,000 lines/s for 15 s, 4 concurrent TCP senders, 4 consistent-hashing sinks. Measures CPU cost, memory and end-to-end latency while every line is delivered exactly once.",
+      "params": {
+        "rate": 50000,
+        "duration": 15.0,
+        "senders": 4,
+        "sinks": 4,
+        "flush_ms": 10,
+        "connbuf": 30000,
+        "spool": false,
+        "timeout": 20.0
+      },
+      "config_summary": "rate=50000/s, duration=15.0s, senders=4, sinks=4, flush=10ms, connbuf=30000",
+      "results": {
+        "go": {
+          "runs": [
+            {
+              "sent": 750000,
+              "delivered": 750000,
+              "duplicates": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 50000,
+              "achieved_lines_per_s": 49928.2,
+              "send_window_s": 15.001,
+              "wall_seconds": 15.022,
+              "latency_samples": 750000,
+              "latency_p50_ms": 8.978,
+              "latency_p99_ms": 19.749,
+              "latency_p999_ms": 33.278,
+              "cpu_seconds": 3.89,
+              "cpu_us_per_line": 5.187,
+              "cpu_percent_of_budget": 12.9,
+              "peak_rss_mb": 150.3,
+              "relay": "go"
+            },
+            {
+              "sent": 750000,
+              "delivered": 750000,
+              "duplicates": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 50000,
+              "achieved_lines_per_s": 49929.6,
+              "send_window_s": 15.001,
+              "wall_seconds": 15.021,
+              "latency_samples": 750000,
+              "latency_p50_ms": 12.24,
+              "latency_p99_ms": 21.941,
+              "latency_p999_ms": 31.197,
+              "cpu_seconds": 3.76,
+              "cpu_us_per_line": 5.013,
+              "cpu_percent_of_budget": 12.5,
+              "peak_rss_mb": 158.2,
+              "relay": "go"
+            },
+            {
+              "sent": 750000,
+              "delivered": 750000,
+              "duplicates": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 50000,
+              "achieved_lines_per_s": 49855.3,
+              "send_window_s": 15.002,
+              "wall_seconds": 15.044,
+              "latency_samples": 750000,
+              "latency_p50_ms": 14.077,
+              "latency_p99_ms": 41.229,
+              "latency_p999_ms": 66.739,
+              "cpu_seconds": 5.89,
+              "cpu_us_per_line": 7.853,
+              "cpu_percent_of_budget": 19.6,
+              "peak_rss_mb": 153.5,
+              "relay": "go"
+            }
+          ],
+          "summary": {
+            "sent": {
+              "median": 750000.0,
+              "min": 750000.0,
+              "max": 750000.0,
+              "runs": [
+                750000.0,
+                750000.0,
+                750000.0
+              ]
+            },
+            "delivered": {
+              "median": 750000.0,
+              "min": 750000.0,
+              "max": 750000.0,
+              "runs": [
+                750000.0,
+                750000.0,
+                750000.0
+              ]
+            },
+            "duplicates": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "missing": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "offered_lines_per_s": {
+              "median": 50000.0,
+              "min": 50000.0,
+              "max": 50000.0,
+              "runs": [
+                50000.0,
+                50000.0,
+                50000.0
+              ]
+            },
+            "achieved_lines_per_s": {
+              "median": 49928.2,
+              "min": 49855.3,
+              "max": 49929.6,
+              "runs": [
+                49928.2,
+                49929.6,
+                49855.3
+              ]
+            },
+            "send_window_s": {
+              "median": 15.001,
+              "min": 15.001,
+              "max": 15.002,
+              "runs": [
+                15.001,
+                15.001,
+                15.002
+              ]
+            },
+            "wall_seconds": {
+              "median": 15.022,
+              "min": 15.021,
+              "max": 15.044,
+              "runs": [
+                15.022,
+                15.021,
+                15.044
+              ]
+            },
+            "latency_samples": {
+              "median": 750000.0,
+              "min": 750000.0,
+              "max": 750000.0,
+              "runs": [
+                750000.0,
+                750000.0,
+                750000.0
+              ]
+            },
+            "latency_p50_ms": {
+              "median": 12.24,
+              "min": 8.978,
+              "max": 14.077,
+              "runs": [
+                8.978,
+                12.24,
+                14.077
+              ]
+            },
+            "latency_p99_ms": {
+              "median": 21.941,
+              "min": 19.749,
+              "max": 41.229,
+              "runs": [
+                19.749,
+                21.941,
+                41.229
+              ]
+            },
+            "latency_p999_ms": {
+              "median": 33.278,
+              "min": 31.197,
+              "max": 66.739,
+              "runs": [
+                33.278,
+                31.197,
+                66.739
+              ]
+            },
+            "cpu_seconds": {
+              "median": 3.89,
+              "min": 3.76,
+              "max": 5.89,
+              "runs": [
+                3.89,
+                3.76,
+                5.89
+              ]
+            },
+            "cpu_us_per_line": {
+              "median": 5.187,
+              "min": 5.013,
+              "max": 7.853,
+              "runs": [
+                5.187,
+                5.013,
+                7.853
+              ]
+            },
+            "cpu_percent_of_budget": {
+              "median": 12.9,
+              "min": 12.5,
+              "max": 19.6,
+              "runs": [
+                12.9,
+                12.5,
+                19.6
+              ]
+            },
+            "peak_rss_mb": {
+              "median": 153.5,
+              "min": 150.3,
+              "max": 158.2,
+              "runs": [
+                150.3,
+                158.2,
+                153.5
+              ]
+            },
+            "delivered_all": true
+          }
+        },
+        "rust": {
+          "runs": [
+            {
+              "sent": 750000,
+              "delivered": 750000,
+              "duplicates": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 50000,
+              "achieved_lines_per_s": 49925.8,
+              "send_window_s": 15.001,
+              "wall_seconds": 15.022,
+              "latency_samples": 750000,
+              "latency_p50_ms": 8.276,
+              "latency_p99_ms": 14.409,
+              "latency_p999_ms": 18.091,
+              "cpu_seconds": 1.53,
+              "cpu_us_per_line": 2.04,
+              "cpu_percent_of_budget": 5.1,
+              "peak_rss_mb": 8.3,
+              "relay": "rust"
+            },
+            {
+              "sent": 750000,
+              "delivered": 750000,
+              "duplicates": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 50000,
+              "achieved_lines_per_s": 49930.3,
+              "send_window_s": 15.001,
+              "wall_seconds": 15.021,
+              "latency_samples": 750000,
+              "latency_p50_ms": 8.984,
+              "latency_p99_ms": 17.1,
+              "latency_p999_ms": 19.045,
+              "cpu_seconds": 1.78,
+              "cpu_us_per_line": 2.373,
+              "cpu_percent_of_budget": 5.9,
+              "peak_rss_mb": 8.3,
+              "relay": "rust"
+            },
+            {
+              "sent": 750000,
+              "delivered": 750000,
+              "duplicates": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 50000,
+              "achieved_lines_per_s": 49926.4,
+              "send_window_s": 15.002,
+              "wall_seconds": 15.022,
+              "latency_samples": 750000,
+              "latency_p50_ms": 12.144,
+              "latency_p99_ms": 52.595,
+              "latency_p999_ms": 261.68,
+              "cpu_seconds": 3.44,
+              "cpu_us_per_line": 4.587,
+              "cpu_percent_of_budget": 11.4,
+              "peak_rss_mb": 8.4,
+              "relay": "rust"
+            }
+          ],
+          "summary": {
+            "sent": {
+              "median": 750000.0,
+              "min": 750000.0,
+              "max": 750000.0,
+              "runs": [
+                750000.0,
+                750000.0,
+                750000.0
+              ]
+            },
+            "delivered": {
+              "median": 750000.0,
+              "min": 750000.0,
+              "max": 750000.0,
+              "runs": [
+                750000.0,
+                750000.0,
+                750000.0
+              ]
+            },
+            "duplicates": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "missing": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "offered_lines_per_s": {
+              "median": 50000.0,
+              "min": 50000.0,
+              "max": 50000.0,
+              "runs": [
+                50000.0,
+                50000.0,
+                50000.0
+              ]
+            },
+            "achieved_lines_per_s": {
+              "median": 49926.4,
+              "min": 49925.8,
+              "max": 49930.3,
+              "runs": [
+                49925.8,
+                49930.3,
+                49926.4
+              ]
+            },
+            "send_window_s": {
+              "median": 15.001,
+              "min": 15.001,
+              "max": 15.002,
+              "runs": [
+                15.001,
+                15.001,
+                15.002
+              ]
+            },
+            "wall_seconds": {
+              "median": 15.022,
+              "min": 15.021,
+              "max": 15.022,
+              "runs": [
+                15.022,
+                15.021,
+                15.022
+              ]
+            },
+            "latency_samples": {
+              "median": 750000.0,
+              "min": 750000.0,
+              "max": 750000.0,
+              "runs": [
+                750000.0,
+                750000.0,
+                750000.0
+              ]
+            },
+            "latency_p50_ms": {
+              "median": 8.984,
+              "min": 8.276,
+              "max": 12.144,
+              "runs": [
+                8.276,
+                8.984,
+                12.144
+              ]
+            },
+            "latency_p99_ms": {
+              "median": 17.1,
+              "min": 14.409,
+              "max": 52.595,
+              "runs": [
+                14.409,
+                17.1,
+                52.595
+              ]
+            },
+            "latency_p999_ms": {
+              "median": 19.045,
+              "min": 18.091,
+              "max": 261.68,
+              "runs": [
+                18.091,
+                19.045,
+                261.68
+              ]
+            },
+            "cpu_seconds": {
+              "median": 1.78,
+              "min": 1.53,
+              "max": 3.44,
+              "runs": [
+                1.53,
+                1.78,
+                3.44
+              ]
+            },
+            "cpu_us_per_line": {
+              "median": 2.373,
+              "min": 2.04,
+              "max": 4.587,
+              "runs": [
+                2.04,
+                2.373,
+                4.587
+              ]
+            },
+            "cpu_percent_of_budget": {
+              "median": 5.9,
+              "min": 5.1,
+              "max": 11.4,
+              "runs": [
+                5.1,
+                5.9,
+                11.4
+              ]
+            },
+            "peak_rss_mb": {
+              "median": 8.3,
+              "min": 8.3,
+              "max": 8.4,
+              "runs": [
+                8.3,
+                8.3,
+                8.4
+              ]
+            },
+            "delivered_all": true
+          }
+        }
+      }
+    },
+    {
+      "name": "throughput",
+      "description": "Saturated closed-loop load for 10 s: 4 senders continuously write as fast as TCP backpressure allows to 4 consistent-hashing sinks. Measures maximum delivered lines/s under the shared CPU budget.",
+      "params": {
+        "duration": 10.0,
+        "senders": 4,
+        "sinks": 4,
+        "flush_ms": 10,
+        "connbuf": 30000,
+        "spool": false,
+        "timeout": 60.0
+      },
+      "config_summary": "duration=10.0s, senders=4, sinks=4, flush=10ms, connbuf=30000",
+      "results": {
+        "go": {
+          "runs": [
+            {
+              "sent": 2516544,
+              "delivered": 2516544,
+              "extra": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "send_window_s": 10.436,
+              "wall_seconds": 10.79,
+              "lines_per_s": 233221.2,
+              "cpu_seconds": 19.16,
+              "cpu_us_per_line": 7.614,
+              "cpu_percent_of_budget": 88.8,
+              "peak_rss_mb": 418.9,
+              "relay": "go"
+            },
+            {
+              "sent": 3145680,
+              "delivered": 3145680,
+              "extra": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "send_window_s": 10.16,
+              "wall_seconds": 10.241,
+              "lines_per_s": 307152.4,
+              "cpu_seconds": 19.16,
+              "cpu_us_per_line": 6.091,
+              "cpu_percent_of_budget": 93.5,
+              "peak_rss_mb": 511.3,
+              "relay": "go"
+            },
+            {
+              "sent": 3565104,
+              "delivered": 3565104,
+              "extra": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "send_window_s": 10.18,
+              "wall_seconds": 10.322,
+              "lines_per_s": 345403.8,
+              "cpu_seconds": 19.59,
+              "cpu_us_per_line": 5.495,
+              "cpu_percent_of_budget": 94.9,
+              "peak_rss_mb": 599.4,
+              "relay": "go"
+            }
+          ],
+          "summary": {
+            "sent": {
+              "median": 3145680.0,
+              "min": 2516544.0,
+              "max": 3565104.0,
+              "runs": [
+                2516544.0,
+                3145680.0,
+                3565104.0
+              ]
+            },
+            "delivered": {
+              "median": 3145680.0,
+              "min": 2516544.0,
+              "max": 3565104.0,
+              "runs": [
+                2516544.0,
+                3145680.0,
+                3565104.0
+              ]
+            },
+            "extra": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "missing": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "send_window_s": {
+              "median": 10.18,
+              "min": 10.16,
+              "max": 10.436,
+              "runs": [
+                10.436,
+                10.16,
+                10.18
+              ]
+            },
+            "wall_seconds": {
+              "median": 10.322,
+              "min": 10.241,
+              "max": 10.79,
+              "runs": [
+                10.79,
+                10.241,
+                10.322
+              ]
+            },
+            "lines_per_s": {
+              "median": 307152.4,
+              "min": 233221.2,
+              "max": 345403.8,
+              "runs": [
+                233221.2,
+                307152.4,
+                345403.8
+              ]
+            },
+            "cpu_seconds": {
+              "median": 19.16,
+              "min": 19.16,
+              "max": 19.59,
+              "runs": [
+                19.16,
+                19.16,
+                19.59
+              ]
+            },
+            "cpu_us_per_line": {
+              "median": 6.091,
+              "min": 5.495,
+              "max": 7.614,
+              "runs": [
+                7.614,
+                6.091,
+                5.495
+              ]
+            },
+            "cpu_percent_of_budget": {
+              "median": 93.5,
+              "min": 88.8,
+              "max": 94.9,
+              "runs": [
+                88.8,
+                93.5,
+                94.9
+              ]
+            },
+            "peak_rss_mb": {
+              "median": 511.3,
+              "min": 418.9,
+              "max": 599.4,
+              "runs": [
+                418.9,
+                511.3,
+                599.4
+              ]
+            },
+            "delivered_all": true
+          }
+        },
+        "rust": {
+          "runs": [
+            {
+              "sent": 6763212,
+              "delivered": 6763212,
+              "extra": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "send_window_s": 10.156,
+              "wall_seconds": 10.4,
+              "lines_per_s": 650328.5,
+              "cpu_seconds": 19.42,
+              "cpu_us_per_line": 2.871,
+              "cpu_percent_of_budget": 93.4,
+              "peak_rss_mb": 9.7,
+              "relay": "rust"
+            },
+            {
+              "sent": 8388480,
+              "delivered": 8388480,
+              "extra": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "send_window_s": 10.114,
+              "wall_seconds": 10.236,
+              "lines_per_s": 819542.5,
+              "cpu_seconds": 20.05,
+              "cpu_us_per_line": 2.39,
+              "cpu_percent_of_budget": 97.9,
+              "peak_rss_mb": 9.6,
+              "relay": "rust"
+            },
+            {
+              "sent": 10171032,
+              "delivered": 10171032,
+              "extra": 0,
+              "missing": 0,
+              "delivered_all": true,
+              "send_window_s": 10.077,
+              "wall_seconds": 10.178,
+              "lines_per_s": 999311.1,
+              "cpu_seconds": 19.97,
+              "cpu_us_per_line": 1.963,
+              "cpu_percent_of_budget": 98.1,
+              "peak_rss_mb": 9.8,
+              "relay": "rust"
+            }
+          ],
+          "summary": {
+            "sent": {
+              "median": 8388480.0,
+              "min": 6763212.0,
+              "max": 10171032.0,
+              "runs": [
+                6763212.0,
+                8388480.0,
+                10171032.0
+              ]
+            },
+            "delivered": {
+              "median": 8388480.0,
+              "min": 6763212.0,
+              "max": 10171032.0,
+              "runs": [
+                6763212.0,
+                8388480.0,
+                10171032.0
+              ]
+            },
+            "extra": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "missing": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "send_window_s": {
+              "median": 10.114,
+              "min": 10.077,
+              "max": 10.156,
+              "runs": [
+                10.156,
+                10.114,
+                10.077
+              ]
+            },
+            "wall_seconds": {
+              "median": 10.236,
+              "min": 10.178,
+              "max": 10.4,
+              "runs": [
+                10.4,
+                10.236,
+                10.178
+              ]
+            },
+            "lines_per_s": {
+              "median": 819542.5,
+              "min": 650328.5,
+              "max": 999311.1,
+              "runs": [
+                650328.5,
+                819542.5,
+                999311.1
+              ]
+            },
+            "cpu_seconds": {
+              "median": 19.97,
+              "min": 19.42,
+              "max": 20.05,
+              "runs": [
+                19.42,
+                20.05,
+                19.97
+              ]
+            },
+            "cpu_us_per_line": {
+              "median": 2.39,
+              "min": 1.963,
+              "max": 2.871,
+              "runs": [
+                2.871,
+                2.39,
+                1.963
+              ]
+            },
+            "cpu_percent_of_budget": {
+              "median": 97.9,
+              "min": 93.4,
+              "max": 98.1,
+              "runs": [
+                93.4,
+                97.9,
+                98.1
+              ]
+            },
+            "peak_rss_mb": {
+              "median": 9.7,
+              "min": 9.6,
+              "max": 9.8,
+              "runs": [
+                9.7,
+                9.6,
+                9.8
+              ]
+            },
+            "delivered_all": true
+          }
+        }
+      }
+    },
+    {
+      "name": "outage",
+      "description": "Spooled steady load of 10,000 lines/s for 15 s; one backend is down from 5 s to 8 s. Verifies every line arrives at least once and measures RSS, CPU and drain time.",
+      "params": {
+        "rate": 10000,
+        "duration": 15.0,
+        "outage_start": 5.0,
+        "outage_end": 8.0,
+        "senders": 4,
+        "sinks": 4,
+        "flush_ms": 10,
+        "connbuf": 30000,
+        "spool": true,
+        "reconn_ms": 500,
+        "timeout": 120.0
+      },
+      "config_summary": "rate=10000/s, duration=15.0s, outage=5.0\u20138.0s, spool=true, reconn=500ms, senders=4, sinks=4, flush=10ms, connbuf=30000",
+      "results": {
+        "go": {
+          "runs": [
+            {
+              "sent": 150000,
+              "delivered_unique": 149997,
+              "duplicates": 10991,
+              "missing": 3,
+              "delivered_all": false,
+              "offered_lines_per_s": 10000,
+              "outage_start_s": 5.0,
+              "outage_end_s": 8.0,
+              "outage_actual_s": 2.998,
+              "send_window_s": 15.001,
+              "drain_seconds_after_send": 2.888,
+              "restart_to_complete_seconds": 9.884,
+              "wait_for_delivery": "quiet_timeout",
+              "pending_at_quiet": 3,
+              "cpu_seconds": 2.75,
+              "cpu_us_per_line": 18.334,
+              "cpu_percent_of_budget": 7.7,
+              "peak_rss_mb": 84.9,
+              "rss_at_outage_end_mb": 60.9,
+              "relay": "go",
+              "relay_log_tail": "2026/12/16 18:13:04 DISKQUEUE(spool_hash_127_0_0_1_36567_s2): writeOne() opened /tmp/relaybench-outage-go-ktrzde6o/spool_hash_127_0_0_1_36567_s2.diskqueue.000000.dat\n2026/12/16 18:13:04 DISKQUEUE(spool_hash_127_0_0_1_36567_s2): readOne() opened /tmp/relaybench-outage-go-ktrzde6o/spool_hash_127_0_0_1_36567_s2.diskqueue.000000.dat\n"
+            },
+            {
+              "sent": 150000,
+              "delivered_unique": 149994,
+              "duplicates": 10991,
+              "missing": 6,
+              "delivered_all": false,
+              "offered_lines_per_s": 10000,
+              "outage_start_s": 5.0,
+              "outage_end_s": 8.0,
+              "outage_actual_s": 2.997,
+              "send_window_s": 15.001,
+              "drain_seconds_after_send": 2.826,
+              "restart_to_complete_seconds": 9.824,
+              "wait_for_delivery": "quiet_timeout",
+              "pending_at_quiet": 6,
+              "cpu_seconds": 2.66,
+              "cpu_us_per_line": 17.734,
+              "cpu_percent_of_budget": 7.5,
+              "peak_rss_mb": 84.3,
+              "rss_at_outage_end_mb": 61.0,
+              "relay": "go",
+              "relay_log_tail": "2026/12/16 18:13:57 DISKQUEUE(spool_hash_127_0_0_1_38305_s2): writeOne() opened /tmp/relaybench-outage-go-2js5rg1r/spool_hash_127_0_0_1_38305_s2.diskqueue.000000.dat\n2026/12/16 18:13:57 DISKQUEUE(spool_hash_127_0_0_1_38305_s2): readOne() opened /tmp/relaybench-outage-go-2js5rg1r/spool_hash_127_0_0_1_38305_s2.diskqueue.000000.dat\n"
+            },
+            {
+              "sent": 150000,
+              "delivered_unique": 149994,
+              "duplicates": 10991,
+              "missing": 6,
+              "delivered_all": false,
+              "offered_lines_per_s": 10000,
+              "outage_start_s": 5.0,
+              "outage_end_s": 8.0,
+              "outage_actual_s": 3.0,
+              "send_window_s": 15.001,
+              "drain_seconds_after_send": 2.726,
+              "restart_to_complete_seconds": 9.724,
+              "wait_for_delivery": "quiet_timeout",
+              "pending_at_quiet": 6,
+              "cpu_seconds": 2.6,
+              "cpu_us_per_line": 17.334,
+              "cpu_percent_of_budget": 7.3,
+              "peak_rss_mb": 75.4,
+              "rss_at_outage_end_mb": 60.5,
+              "relay": "go",
+              "relay_log_tail": "2026/12/16 18:14:19 DISKQUEUE(spool_hash_127_0_0_1_37599_s2): writeOne() opened /tmp/relaybench-outage-go-6z5mybuq/spool_hash_127_0_0_1_37599_s2.diskqueue.000000.dat\n2026/12/16 18:14:19 DISKQUEUE(spool_hash_127_0_0_1_37599_s2): readOne() opened /tmp/relaybench-outage-go-6z5mybuq/spool_hash_127_0_0_1_37599_s2.diskqueue.000000.dat\n"
+            }
+          ],
+          "summary": {
+            "sent": {
+              "median": 150000.0,
+              "min": 150000.0,
+              "max": 150000.0,
+              "runs": [
+                150000.0,
+                150000.0,
+                150000.0
+              ]
+            },
+            "delivered_unique": {
+              "median": 149994.0,
+              "min": 149994.0,
+              "max": 149997.0,
+              "runs": [
+                149997.0,
+                149994.0,
+                149994.0
+              ]
+            },
+            "duplicates": {
+              "median": 10991.0,
+              "min": 10991.0,
+              "max": 10991.0,
+              "runs": [
+                10991.0,
+                10991.0,
+                10991.0
+              ]
+            },
+            "missing": {
+              "median": 6.0,
+              "min": 3.0,
+              "max": 6.0,
+              "runs": [
+                3.0,
+                6.0,
+                6.0
+              ]
+            },
+            "offered_lines_per_s": {
+              "median": 10000.0,
+              "min": 10000.0,
+              "max": 10000.0,
+              "runs": [
+                10000.0,
+                10000.0,
+                10000.0
+              ]
+            },
+            "outage_start_s": {
+              "median": 5.0,
+              "min": 5.0,
+              "max": 5.0,
+              "runs": [
+                5.0,
+                5.0,
+                5.0
+              ]
+            },
+            "outage_end_s": {
+              "median": 8.0,
+              "min": 8.0,
+              "max": 8.0,
+              "runs": [
+                8.0,
+                8.0,
+                8.0
+              ]
+            },
+            "outage_actual_s": {
+              "median": 2.998,
+              "min": 2.997,
+              "max": 3.0,
+              "runs": [
+                2.998,
+                2.997,
+                3.0
+              ]
+            },
+            "send_window_s": {
+              "median": 15.001,
+              "min": 15.001,
+              "max": 15.001,
+              "runs": [
+                15.001,
+                15.001,
+                15.001
+              ]
+            },
+            "drain_seconds_after_send": {
+              "median": 2.826,
+              "min": 2.726,
+              "max": 2.888,
+              "runs": [
+                2.888,
+                2.826,
+                2.726
+              ]
+            },
+            "restart_to_complete_seconds": {
+              "median": 9.824,
+              "min": 9.724,
+              "max": 9.884,
+              "runs": [
+                9.884,
+                9.824,
+                9.724
+              ]
+            },
+            "pending_at_quiet": {
+              "median": 6.0,
+              "min": 3.0,
+              "max": 6.0,
+              "runs": [
+                3.0,
+                6.0,
+                6.0
+              ]
+            },
+            "cpu_seconds": {
+              "median": 2.66,
+              "min": 2.6,
+              "max": 2.75,
+              "runs": [
+                2.75,
+                2.66,
+                2.6
+              ]
+            },
+            "cpu_us_per_line": {
+              "median": 17.734,
+              "min": 17.334,
+              "max": 18.334,
+              "runs": [
+                18.334,
+                17.734,
+                17.334
+              ]
+            },
+            "cpu_percent_of_budget": {
+              "median": 7.5,
+              "min": 7.3,
+              "max": 7.7,
+              "runs": [
+                7.7,
+                7.5,
+                7.3
+              ]
+            },
+            "peak_rss_mb": {
+              "median": 84.3,
+              "min": 75.4,
+              "max": 84.9,
+              "runs": [
+                84.9,
+                84.3,
+                75.4
+              ]
+            },
+            "rss_at_outage_end_mb": {
+              "median": 60.9,
+              "min": 60.5,
+              "max": 61.0,
+              "runs": [
+                60.9,
+                61.0,
+                60.5
+              ]
+            },
+            "delivered_all": false
+          }
+        },
+        "rust": {
+          "runs": [
+            {
+              "sent": 150000,
+              "delivered_unique": 150000,
+              "duplicates": 10991,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 10000,
+              "outage_start_s": 5.0,
+              "outage_end_s": 8.0,
+              "outage_actual_s": 2.922,
+              "send_window_s": 15.001,
+              "drain_seconds_after_send": 0.02,
+              "restart_to_complete_seconds": 7.015,
+              "wait_for_delivery": "complete",
+              "pending_at_quiet": 0,
+              "cpu_seconds": 1.92,
+              "cpu_us_per_line": 12.8,
+              "cpu_percent_of_budget": 6.4,
+              "peak_rss_mb": 21.4,
+              "rss_at_outage_end_mb": 14.6,
+              "relay": "rust"
+            },
+            {
+              "sent": 150000,
+              "delivered_unique": 150000,
+              "duplicates": 10991,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 10000,
+              "outage_start_s": 5.0,
+              "outage_end_s": 8.0,
+              "outage_actual_s": 3.001,
+              "send_window_s": 15.001,
+              "drain_seconds_after_send": 0.02,
+              "restart_to_complete_seconds": 7.017,
+              "wait_for_delivery": "complete",
+              "pending_at_quiet": 0,
+              "cpu_seconds": 1.82,
+              "cpu_us_per_line": 12.133,
+              "cpu_percent_of_budget": 6.1,
+              "peak_rss_mb": 21.2,
+              "rss_at_outage_end_mb": 13.7,
+              "relay": "rust"
+            },
+            {
+              "sent": 150000,
+              "delivered_unique": 150000,
+              "duplicates": 10991,
+              "missing": 0,
+              "delivered_all": true,
+              "offered_lines_per_s": 10000,
+              "outage_start_s": 5.0,
+              "outage_end_s": 8.0,
+              "outage_actual_s": 2.917,
+              "send_window_s": 15.001,
+              "drain_seconds_after_send": 0.02,
+              "restart_to_complete_seconds": 7.018,
+              "wait_for_delivery": "complete",
+              "pending_at_quiet": 0,
+              "cpu_seconds": 1.64,
+              "cpu_us_per_line": 10.933,
+              "cpu_percent_of_budget": 5.5,
+              "peak_rss_mb": 20.8,
+              "rss_at_outage_end_mb": 14.1,
+              "relay": "rust"
+            }
+          ],
+          "summary": {
+            "sent": {
+              "median": 150000.0,
+              "min": 150000.0,
+              "max": 150000.0,
+              "runs": [
+                150000.0,
+                150000.0,
+                150000.0
+              ]
+            },
+            "delivered_unique": {
+              "median": 150000.0,
+              "min": 150000.0,
+              "max": 150000.0,
+              "runs": [
+                150000.0,
+                150000.0,
+                150000.0
+              ]
+            },
+            "duplicates": {
+              "median": 10991.0,
+              "min": 10991.0,
+              "max": 10991.0,
+              "runs": [
+                10991.0,
+                10991.0,
+                10991.0
+              ]
+            },
+            "missing": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "offered_lines_per_s": {
+              "median": 10000.0,
+              "min": 10000.0,
+              "max": 10000.0,
+              "runs": [
+                10000.0,
+                10000.0,
+                10000.0
+              ]
+            },
+            "outage_start_s": {
+              "median": 5.0,
+              "min": 5.0,
+              "max": 5.0,
+              "runs": [
+                5.0,
+                5.0,
+                5.0
+              ]
+            },
+            "outage_end_s": {
+              "median": 8.0,
+              "min": 8.0,
+              "max": 8.0,
+              "runs": [
+                8.0,
+                8.0,
+                8.0
+              ]
+            },
+            "outage_actual_s": {
+              "median": 2.922,
+              "min": 2.917,
+              "max": 3.001,
+              "runs": [
+                2.922,
+                3.001,
+                2.917
+              ]
+            },
+            "send_window_s": {
+              "median": 15.001,
+              "min": 15.001,
+              "max": 15.001,
+              "runs": [
+                15.001,
+                15.001,
+                15.001
+              ]
+            },
+            "drain_seconds_after_send": {
+              "median": 0.02,
+              "min": 0.02,
+              "max": 0.02,
+              "runs": [
+                0.02,
+                0.02,
+                0.02
+              ]
+            },
+            "restart_to_complete_seconds": {
+              "median": 7.017,
+              "min": 7.015,
+              "max": 7.018,
+              "runs": [
+                7.015,
+                7.017,
+                7.018
+              ]
+            },
+            "pending_at_quiet": {
+              "median": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "runs": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "cpu_seconds": {
+              "median": 1.82,
+              "min": 1.64,
+              "max": 1.92,
+              "runs": [
+                1.92,
+                1.82,
+                1.64
+              ]
+            },
+            "cpu_us_per_line": {
+              "median": 12.133,
+              "min": 10.933,
+              "max": 12.8,
+              "runs": [
+                12.8,
+                12.133,
+                10.933
+              ]
+            },
+            "cpu_percent_of_budget": {
+              "median": 6.1,
+              "min": 5.5,
+              "max": 6.4,
+              "runs": [
+                6.4,
+                6.1,
+                5.5
+              ]
+            },
+            "peak_rss_mb": {
+              "median": 21.2,
+              "min": 20.8,
+              "max": 21.4,
+              "runs": [
+                21.4,
+                21.2,
+                20.8
+              ]
+            },
+            "rss_at_outage_end_mb": {
+              "median": 14.1,
+              "min": 13.7,
+              "max": 14.6,
+              "runs": [
+                14.6,
+                13.7,
+                14.1
+              ]
+            },
+            "delivered_all": true
+          }
+        }
+      }
+    }
+  ]
+}

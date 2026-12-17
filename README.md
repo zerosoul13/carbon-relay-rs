@@ -15,6 +15,17 @@ docker compose up -d --wait   # relay plus two stand-in carbon backends
 
 The image takes an upstream `carbon-relay-ng.ini`: `carbon-relay /etc/carbon-relay-ng.ini`.
 
+## Benchmark
+
+```sh
+cargo build --locked --release -p carbon-relay
+python3 bench/loadtest.py --runs 3
+```
+
+Runs fixed-rate latency, saturated throughput, and spooled-outage scenarios with both
+relays under the same CPU budget, then writes `bench/results/latest.md` and `.json`.
+See [bench/README.md](bench/README.md) for the methodology.
+
 Before replacing a Go relay, let it drain its disk spool; this one refuses to start on an
 undrained one. Out of scope, and refused at startup: aggregations, rewriters, blocklists,
 AMQP, and Kafka, Pub/Sub and CloudWatch routes. The admin and HTTP interfaces are ignored.
