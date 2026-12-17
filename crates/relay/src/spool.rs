@@ -3,13 +3,13 @@
 use std::io;
 use std::path::PathBuf;
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, bounded, select, tick, unbounded};
 
 use crate::destination::Line;
 use crate::disk::DiskQueue;
-use crate::stats::Counter;
+use crate::stats::{self, Counter, Gauge, Timer};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpoolSettings {
@@ -35,6 +35,12 @@ pub struct Spool {
 
 impl Spool {
     pub fn start(name: &str, settings: &SpoolSettings, lost: Counter) -> io::Result<Self> {
+        let key = name.strip_prefix("spool_").unwrap_or(name);
+        let write_timer = stats::timer(format!("spool={key}.operation=write"));
+        let buffer_timer = stats::timer(format!("spool={key}.operation=buffer"));
+        let buffered_gauge = stats::gauge(format!("spool={key}.unit=Metric.status=buffered"));
+        let incoming_rt = stats::counter(format!("spool={key}.unit=Metric.status=incomingRT"));
+        let incoming_bulk = stats::counter(format!("spool={key}.unit=Metric.status=incomingBulk"));
         let queue = DiskQueue::open(&settings.dir, name, settings.max_bytes_per_file)?;
         let (live, live_in) = bounded(settings.buffer);
         let (redo, redo_in) = unbounded();
@@ -45,6 +51,12 @@ impl Spool {
             lost,
             unsynced: 0,
             sync_every: settings.sync_every,
+            write_timer,
+            buffer_timer,
+            buffered_gauge,
+            buffered: 0,
+            incoming_rt,
+            incoming_bulk,
         };
         let (period, pause) = (settings.sync_period, settings.unspool_sleep);
         let thread =
@@ -70,6 +82,12 @@ struct Worker {
     lost: Counter,
     unsynced: u64,
     sync_every: u64,
+    write_timer: Timer,
+    buffer_timer: Timer,
+    buffered_gauge: Gauge,
+    buffered: i64,
+    incoming_rt: Counter,
+    incoming_bulk: Counter,
 }
 
 impl Worker {
@@ -101,15 +119,23 @@ impl Worker {
                 recv(stopped) -> _ => break,
                 recv(live) -> line => {
                     let Ok(line) = line else { break };
+                    self.incoming_rt.inc();
+                    let start = Instant::now();
                     self.store(&line);
+                    self.buffer_timer.update(start.elapsed());
                 }
                 recv(redo) -> line => {
                     let Ok(line) = line else { break };
+                    self.incoming_bulk.inc();
+                    let start = Instant::now();
                     self.store(&line);
+                    self.buffer_timer.update(start.elapsed());
                 }
                 send(replay, head.clone().unwrap_or_else(|| Line::from([]))) -> sent => {
                     if let (Ok(()), Some(line)) = (sent, head.take()) {
                         self.queue.advance(&line);
+                        self.buffered = self.buffered.saturating_sub(1);
+                        self.buffered_gauge.set(self.buffered);
                         self.count_toward_sync();
                         thread::sleep(unspool_pause);
                     }
@@ -130,8 +156,15 @@ impl Worker {
     }
 
     fn store(&mut self, line: &[u8]) {
-        match self.queue.push(line) {
-            Ok(()) => self.count_toward_sync(),
+        let start = Instant::now();
+        let result = self.queue.push(line);
+        self.write_timer.update(start.elapsed());
+        match result {
+            Ok(()) => {
+                self.buffered += 1;
+                self.buffered_gauge.set(self.buffered);
+                self.count_toward_sync();
+            }
             Err(error) => {
                 eprintln!("spool: write failed, point lost: {error}");
                 self.lost.inc();

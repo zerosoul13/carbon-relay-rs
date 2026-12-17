@@ -9,7 +9,7 @@ use std::io::{self, BufWriter, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{
     Receiver, RecvTimeoutError, Sender, TrySendError, bounded, never, select, tick,
@@ -17,7 +17,7 @@ use crossbeam_channel::{
 
 use crate::pickle;
 use crate::spool::{Spool, SpoolSettings};
-use crate::stats::{self, Counter};
+use crate::stats::{self, Counter, Gauge, Histogram, Timer};
 
 pub type Line = Arc<[u8]>;
 
@@ -140,10 +140,22 @@ fn dial(key: &str, settings: &Settings, bad_pickle: Counter) -> Option<Connectio
         let mut scratch = [0u8; 4096];
         while matches!(reader.read(&mut scratch), Ok(1..)) {}
     });
+    // One-shot value: the queue capacity never changes for a connection.
+    stats::gauge(format!("dest={key}.unit=Metric.what=bufferSize"))
+        .set(settings.connection_buffer as i64);
+    // The Go bufwriter times the flush a write triggers when it overflows the buffer.
+    // std::io::BufWriter does that internally with no hook, so this stays at zero.
+    stats::timer(format!("dest={key}.what=durationFlush.type=overflow"));
     let writer = Writer {
         sent: conn_counter(key, "unit=Metric.direction=out"),
         write_errors: conn_counter(key, "unit=Err.type=write"),
         flush_errors: conn_counter(key, "unit=Err.type=flush"),
+        duration_write: stats::timer(format!("dest={key}.what=durationWrite")),
+        duration_tick_flush: stats::timer(format!("dest={key}.what=durationFlush.type=ticker")),
+        duration_manu_flush: stats::timer(format!("dest={key}.what=durationFlush.type=manual")),
+        tick_flush_size: stats::histogram(format!("dest={key}.unit=B.what=FlushSize.type=ticker")),
+        manu_flush_size: stats::histogram(format!("dest={key}.unit=B.what=FlushSize.type=manual")),
+        num_buffered: stats::gauge(format!("dest={key}.unit=Metric.what=numBuffered")),
         inbox: inbox.clone(),
         peer,
         flush: settings.flush,
@@ -152,6 +164,7 @@ fn dial(key: &str, settings: &Settings, bad_pickle: Counter) -> Option<Connectio
         keep: settings.spool.is_some(),
         written: VecDeque::new(),
         older: 0,
+        flush_size: 0,
     };
     let (capacity, name) = (settings.io_buffer, address.clone());
     let writer = thread::spawn(move || {
@@ -182,6 +195,12 @@ struct Writer {
     sent: Counter,
     write_errors: Counter,
     flush_errors: Counter,
+    duration_write: Timer,
+    duration_tick_flush: Timer,
+    duration_manu_flush: Timer,
+    tick_flush_size: Histogram,
+    manu_flush_size: Histogram,
+    num_buffered: Gauge,
     inbox: Receiver<Line>,
     peer: Receiver<()>,
     flush: Duration,
@@ -192,6 +211,8 @@ struct Writer {
     written: VecDeque<Line>,
     /// How many of `written` predate the last rotation.
     older: usize,
+    /// Bytes written since the last flush, reported by the FlushSize histograms.
+    flush_size: usize,
 }
 
 impl Writer {
@@ -202,13 +223,24 @@ impl Writer {
             select! {
                 recv(self.inbox) -> line => {
                     let Ok(line) = line else { break };
+                    self.num_buffered.set(self.inbox.len() as i64);
                     if self.keep {
                         self.written.push_back(line.clone());
                     }
-                    self.write(out, &line).inspect_err(|_| self.write_errors.inc())?;
+                    let start = Instant::now();
+                    let written =
+                        self.write(out, &line).inspect_err(|_| self.write_errors.inc())?;
+                    self.duration_write.update(start.elapsed());
                     self.sent.inc();
+                    self.flush_size += written;
                 }
-                recv(flush) -> _ => out.flush().inspect_err(|_| self.flush_errors.inc())?,
+                recv(flush) -> _ => {
+                    let start = Instant::now();
+                    out.flush().inspect_err(|_| self.flush_errors.inc())?;
+                    self.duration_tick_flush.update(start.elapsed());
+                    self.tick_flush_size.update(self.flush_size as i64);
+                    self.flush_size = 0;
+                }
                 recv(rotate) -> _ => {
                     self.written.drain(..self.older);
                     self.older = self.written.len();
@@ -216,19 +248,30 @@ impl Writer {
                 recv(self.peer) -> _ => return Err(io::ErrorKind::ConnectionReset.into()),
             }
         }
-        out.flush()
+        let start = Instant::now();
+        let result = out.flush();
+        if result.is_ok() {
+            self.duration_manu_flush.update(start.elapsed());
+            self.manu_flush_size.update(self.flush_size as i64);
+        }
+        result
     }
 
-    fn write(&self, out: &mut impl Write, line: &[u8]) -> io::Result<()> {
+    fn write(&self, out: &mut impl Write, line: &[u8]) -> io::Result<usize> {
         if !self.pickle {
             out.write_all(line)?;
-            return out.write_all(b"\n");
+            out.write_all(b"\n")?;
+            return Ok(line.len() + 1);
         }
         match pickle::encode(line) {
-            Some(frame) => out.write_all(&frame),
+            Some(frame) => {
+                let written = frame.len();
+                out.write_all(&frame)?;
+                Ok(written)
+            }
             None => {
                 self.bad_pickle.inc();
-                Ok(())
+                Ok(0)
             }
         }
     }
