@@ -5,8 +5,8 @@
   "weighting": "equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator",
   "oracles": {
     "relay": {"upstream": "carbon-relay-ng", "version": "v1.5.22", "pin": "e1c18be"},
-    "cache": {"upstream": "go-carbon", "version": "v0.19.1", "pin": "9a857e8fb988b2ca75d15669d789f617ab014328"},
-    "api": {"upstream": "graphite-web / graphite-api", "version": "v1.1.3", "pin": "0886b7a"}
+    "cache": {"upstream": "go-carbon", "version": "v0.19.1", "pin": "9a857e8"},
+    "api": {"upstream": "graphite-web (drop-in target) / graphite-api (API subset)", "version": "v1.1.3", "pin": "0886b7a"}
   },
   "status_gates": {
     "proven": "implemented=yes AND parity_tested=yes AND lean_proven=yes AND readme_visible=yes",

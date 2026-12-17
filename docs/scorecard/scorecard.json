@@ -11,10 +11,10 @@
     "cache": {
       "upstream": "go-carbon",
       "version": "v0.19.1",
-      "pin": "9a857e8fb988b2ca75d15669d789f617ab014328"
+      "pin": "9a857e8"
     },
     "api": {
-      "upstream": "graphite-web / graphite-api",
+      "upstream": "graphite-web (drop-in target) / graphite-api (API subset)",
       "version": "v1.1.3",
       "pin": "0886b7a"
     }

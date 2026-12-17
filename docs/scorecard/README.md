@@ -34,8 +34,12 @@ deployment that a Rust replacement must provide to be drop-in. Capabilities are
 grouped by component:
 
 - **relay** — `carbon-relay-ng` v1.5.22 (`e1c18be`) → carbon-relay-rs.
-- **cache** — `go-carbon` v0.19.1 (`9a857e8f…`) → go-carbon-rs.
-- **api** — `graphite-web` / `graphite-api` v1.1.3 (`0886b7a`) → graphite-api-rs.
+- **cache** — `go-carbon` v0.19.1 (`9a857e8`) → go-carbon-rs.
+- **api** — `graphite-web` (the drop-in target: render, tags, functions, finders,
+  dashboard/events) with `graphite-api` v1.1.3 (`0886b7a`) as the pinned API
+  subset (`/metrics/find`, `/metrics/expand`) → graphite-api-rs.
+
+Oracle pins are short git commit abbreviations.
 
 ## Sources
 
@@ -67,6 +71,12 @@ is *derived* from the gates by the script, so a hand-written status cannot drift
 4. **readme_visible** — the capability appears on the compatibility matrix /
    README.
 
+`readme_visible` is a discoverability gate, not a correctness gate. For a Gap
+capability it means the row appears on the matrix *as a documented gap*
+(unsupported, e.g. "Accepted and ignored", "Not reported yet", "Not stored"),
+not that the README claims it is supported. Status is still derived as Gap
+because `implemented=no` dominates.
+
 | Status | Gates |
 | --- | --- |
 | Proven drop-in | implemented + parity-tested + Lean-proven + README-visible |
@@ -91,6 +101,12 @@ The `weight` column is present so a later phase can move to non-equal weights
 **VDC = 0.0%** — 0 proven of 46 in-scope capabilities (28 tested, 3 partial,
 15 gap; 11 out-of-scope excluded).
 
+Parity diagnostic: **60.9%** of in-scope capabilities are Proven or parity-tested
+(28 of 46) — the drop-in progress that stays invisible while the Lean-refinement
+gate holds the headline at 0%. The generated `scorecard.md` surfaces this
+diagnostic beside the headline; `scorecard.json` records it as
+`tested_coverage_diagnostic`.
+
 The proven slice is empty because no capability has an implementation-linked
 Lean proof yet: the relay has no Lean proofs, and go-carbon-rs's Lean proofs
 check the contract *model* in graphite-rs-stack but explicitly exclude
@@ -100,6 +116,9 @@ proof, not parity.
 
 ## Review
 
-The definition above is the first draft of the north star. It is pending review
-with Sillyon (BRO-15 acceptance criterion) before it becomes the number the team
-commits to.
+Reviewed by Sillyon (BRO-24): **APPROVED**. Non-blocking findings folded in here —
+the parity diagnostic is surfaced beside the headline, the API drop-in target is
+clarified (graphite-web, graphite-api subset), oracle pins are normalized to
+short abbreviations, and the `readme_visible`-for-Gap semantics are spelled out.
+Phase 1 weighting (non-equal, e.g. by production traffic share) is a separate,
+deferred decision.

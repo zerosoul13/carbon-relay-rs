@@ -175,6 +175,13 @@ def render_markdown(result: dict) -> str:
         f"capabilities ({result['out_of_scope_count']} out-of-scope capabilities excluded)."
     )
     lines.append("")
+    lines.append(
+        f"Parity diagnostic: **{_pct(result['tested_coverage_diagnostic'])}** of in-scope "
+        "capabilities are Proven or parity-tested (the drop-in progress that stays invisible "
+        "while the Lean-refinement gate holds the headline at 0%). Recorded as "
+        "`tested_coverage_diagnostic` in `scorecard.json`."
+    )
+    lines.append("")
     lines.append(f"Baseline date: **{result['date']}**. Weighting: **{result['weighting']}**.")
     lines.append("")
     lines.append("Pinned oracle versions:")

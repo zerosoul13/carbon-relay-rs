@@ -6,13 +6,15 @@ One number the team follows for the Graphite modernization: the weighted share o
 
 **0** proven of **46** in-scope capabilities (11 out-of-scope capabilities excluded).
 
+Parity diagnostic: **60.9%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
+
 Baseline date: **2026-12-17**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
 Pinned oracle versions:
 
 - **relay**: carbon-relay-ng v1.5.22 (`e1c18be`)
-- **cache**: go-carbon v0.19.1 (`9a857e8fb988b2ca75d15669d789f617ab014328`)
-- **api**: graphite-web / graphite-api v1.1.3 (`0886b7a`)
+- **cache**: go-carbon v0.19.1 (`9a857e8`)
+- **api**: graphite-web (drop-in target) / graphite-api (API subset) v1.1.3 (`0886b7a`)
 
 ## Status counts
 
