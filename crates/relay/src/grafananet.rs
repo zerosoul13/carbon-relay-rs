@@ -10,6 +10,7 @@ use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, after, bounded, sele
 use md5::{Digest, Md5};
 
 use crate::destination::Line;
+use crate::prom;
 use crate::schemas::Schemas;
 use crate::stats::{self, Counter};
 use crate::validate::{fields, parse_float};
@@ -401,7 +402,28 @@ impl GrafanaNet {
             return Err("invalid apiKey: must be a non-empty string".into());
         }
         let path = settings.address.replace(['.', ':'], "_").replace('/', "");
-        let counter = |rest: &str| stats::counter(format!("dest={path}.{rest}"));
+        let counter = |rest: &str| {
+            let name = format!("dest={path}.{rest}");
+            let prom = match rest {
+                "unit=Metric.direction=out" => prom::counter(
+                    "carbon_relay_points_sent_total",
+                    "Points delivered to a destination.",
+                    &[("destination", &path)],
+                ),
+                "unit=Err.type=flush" => prom::counter(
+                    "carbon_relay_destination_errors_total",
+                    "Delivery errors by destination and kind: connect, write, flush or truncated.",
+                    &[("destination", &path), ("kind", "flush")],
+                ),
+                "unit=Metric.action=drop.reason=queue_full" => prom::counter(
+                    "carbon_relay_points_dropped_total",
+                    "Points dropped before delivery, by destination and reason.",
+                    &[("destination", &path), ("reason", "queue_full")],
+                ),
+                _ => return stats::counter(name),
+            };
+            stats::dual_counter(name, prom)
+        };
         let client = Client::new(settings);
         let (stop, stopping) = bounded::<()>(0);
         let schemas = Arc::new(schemas);
@@ -419,7 +441,7 @@ impl GrafanaNet {
         }
 
         let concurrency = client.settings.concurrency.max(1);
-        let shards = (0..concurrency)
+        let shards: Vec<Sender<Line>> = (0..concurrency)
             .map(|_| {
                 // Unbounded with a checked length: memory grows with use, not up front.
                 let (points, inbox) = unbounded();
@@ -435,6 +457,13 @@ impl GrafanaNet {
                 points
             })
             .collect();
+        let gauge_shards = shards.clone();
+        prom::gauge_fn(
+            "carbon_relay_destination_queue_depth",
+            "Points waiting in the destination's worker inbox and connection queue.",
+            &[("destination", &path)],
+            move || gauge_shards.iter().map(Sender::len).sum::<usize>() as f64,
+        );
         Ok(Self {
             capacity: (client.settings.buffer / concurrency).max(1),
             blocking: client.settings.blocking.then(Vec::new),

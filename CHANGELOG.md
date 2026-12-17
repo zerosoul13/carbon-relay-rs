@@ -7,6 +7,10 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ### Added
 
+- Native Prometheus `/metrics` endpoint (with `/health`) enabled by the optional
+  `prometheus_addr` setting. Covers accepted/rejected/unroutable points, destination
+  delivery, drops, errors, queue and spool depth, connection state, flush latency,
+  build info and process memory without changing upstream Graphite counters.
 - Compatibility matrix and operational callouts in `README.md`, covering
   supported, parity-tested, deliberately different, out-of-scope and gap areas.
 - Versioned drop-in contract (`docs/contract/drop-in.md`) and executable witness

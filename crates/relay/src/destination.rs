@@ -9,13 +9,14 @@ use std::io::{self, BufWriter, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{
     Receiver, RecvTimeoutError, Sender, TrySendError, bounded, never, select, tick,
 };
 
 use crate::pickle;
+use crate::prom;
 use crate::spool::{Spool, SpoolSettings};
 use crate::stats::{self, Counter};
 
@@ -55,14 +56,52 @@ fn key(route: &str, address: &str) -> String {
 }
 
 fn drop_counter(key: &str, reason: &str) -> Counter {
-    stats::counter(format!(
-        "dest={key}.unit=Metric.action=drop.reason={reason}"
-    ))
+    let name = format!("dest={key}.unit=Metric.action=drop.reason={reason}");
+    let prom = prom::counter(
+        "carbon_relay_points_dropped_total",
+        "Points dropped before delivery, by destination and reason.",
+        &[("destination", key), ("reason", reason)],
+    );
+    stats::dual_counter(name, prom)
+}
+
+fn destination_error_counter(key: &str, kind: &str) -> prom::Counter {
+    prom::counter(
+        "carbon_relay_destination_errors_total",
+        "Delivery errors by destination and kind: connect, write, flush or truncated.",
+        &[("destination", key), ("kind", kind)],
+    )
+}
+
+fn sent_counter(key: &str) -> prom::Counter {
+    prom::counter(
+        "carbon_relay_points_sent_total",
+        "Points delivered to a destination.",
+        &[("destination", key)],
+    )
 }
 
 impl Destination {
     pub fn start(route: &str, settings: Settings) -> io::Result<Self> {
         let key = key(route, &settings.address);
+        sent_counter(&key);
+        for kind in ["connect", "write", "flush", "truncated"] {
+            destination_error_counter(&key, kind);
+        }
+        for reason in [
+            "slow_conn",
+            "slow_spool",
+            "conn_down_no_spool",
+            "bad_pickle",
+            "spool_write",
+            "queue_full",
+        ] {
+            prom::counter(
+                "carbon_relay_points_dropped_total",
+                "Points dropped before delivery, by destination and reason.",
+                &[("destination", &key), ("reason", reason)],
+            );
+        }
         let spool = settings
             .spool
             .as_ref()
@@ -74,10 +113,63 @@ impl Destination {
                 )
             })
             .transpose()?;
+        match spool
+            .as_ref()
+            .map(|spool| (spool.live.clone(), spool.redo.clone()))
+        {
+            Some((live, redo)) => {
+                prom::gauge_fn(
+                    "carbon_relay_spool_live_depth",
+                    "Points waiting in the destination's spool intake and redo queues.",
+                    &[("destination", &key)],
+                    move || (live.len() + redo.len()) as f64,
+                );
+            }
+            None => {
+                prom::gauge(
+                    "carbon_relay_spool_live_depth",
+                    "Points waiting in the destination's spool intake and redo queues.",
+                    &[("destination", &key)],
+                )
+                .set(0);
+            }
+        }
         // Buffered because a rendezvous per Point parks and wakes both threads every time.
         let (points, inbox) = bounded(HANDOFF);
+        let points_for_gauge = points.clone();
+        let conn_queue: Arc<Mutex<Option<Sender<Line>>>> = Arc::new(Mutex::new(None));
+        let conn_queue_for_gauge = conn_queue.clone();
+        prom::gauge_fn(
+            "carbon_relay_destination_queue_depth",
+            "Points waiting in the destination's worker inbox and connection queue.",
+            &[("destination", &key)],
+            move || {
+                let inbox = points_for_gauge.len();
+                let queued = conn_queue_for_gauge
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .as_ref()
+                    .map_or(0, Sender::len);
+                (inbox + queued) as f64
+            },
+        );
+        let connected = prom::gauge(
+            "carbon_relay_destination_connected",
+            "Whether the TCP destination currently has an open connection (1) or not (0).",
+            &[("destination", &key)],
+        );
+        connected.set(0);
+        let flush_duration = prom::histogram(
+            "carbon_relay_destination_flush_duration_seconds",
+            "Time spent flushing a destination connection.",
+            &[("destination", &key)],
+            prom::LATENCY_BUCKETS,
+        );
         let (stop, stopped) = bounded(1);
-        let thread = thread::spawn(move || Worker::new(key, settings, spool).run(&inbox, &stopped));
+        let thread = thread::spawn(move || {
+            Worker::new(key, settings, spool, conn_queue, connected, flush_duration)
+                .run(&inbox, &stopped)
+        });
         Ok(Self {
             points,
             stop,
@@ -116,14 +208,28 @@ struct Connection {
 }
 
 fn conn_counter(key: &str, what: &str) -> Counter {
-    stats::counter(format!("dest={key}.{what}"))
+    let name = format!("dest={key}.{what}");
+    let prom = match what {
+        "unit=Metric.direction=out" => sent_counter(key),
+        "unit=Err.type=write" => destination_error_counter(key, "write"),
+        "unit=Err.type=flush" => destination_error_counter(key, "flush"),
+        "unit=Err.type=truncated" => destination_error_counter(key, "truncated"),
+        _ => return stats::counter(name),
+    };
+    stats::dual_counter(name, prom)
 }
 
-fn dial(key: &str, settings: &Settings, bad_pickle: Counter) -> Option<Connection> {
+fn dial(
+    key: &str,
+    settings: &Settings,
+    bad_pickle: Counter,
+    flush_duration: prom::Histogram,
+) -> Option<Connection> {
     let address = &settings.address;
     let stream = match TcpStream::connect(address) {
         Ok(stream) => stream,
         Err(error) => {
+            destination_error_counter(key, "connect").inc();
             eprintln!("dest {address}: connect failed: {error}");
             return None;
         }
@@ -150,6 +256,7 @@ fn dial(key: &str, settings: &Settings, bad_pickle: Counter) -> Option<Connectio
         pickle: settings.pickle,
         bad_pickle,
         keep: settings.spool.is_some(),
+        flush_duration,
         written: VecDeque::new(),
         older: 0,
     };
@@ -187,6 +294,7 @@ struct Writer {
     flush: Duration,
     pickle: bool,
     bad_pickle: Counter,
+    flush_duration: prom::Histogram,
     /// Whether written lines are remembered, which only a Spool can use.
     keep: bool,
     written: VecDeque<Line>,
@@ -208,7 +316,12 @@ impl Writer {
                     self.write(out, &line).inspect_err(|_| self.write_errors.inc())?;
                     self.sent.inc();
                 }
-                recv(flush) -> _ => out.flush().inspect_err(|_| self.flush_errors.inc())?,
+                recv(flush) -> _ => {
+                    let started = Instant::now();
+                    let result = out.flush();
+                    self.flush_duration.observe(started.elapsed().as_secs_f64());
+                    result.inspect_err(|_| self.flush_errors.inc())?;
+                }
                 recv(rotate) -> _ => {
                     self.written.drain(..self.older);
                     self.older = self.written.len();
@@ -216,7 +329,10 @@ impl Writer {
                 recv(self.peer) -> _ => return Err(io::ErrorKind::ConnectionReset.into()),
             }
         }
-        out.flush()
+        let started = Instant::now();
+        let result = out.flush();
+        self.flush_duration.observe(started.elapsed().as_secs_f64());
+        result
     }
 
     fn write(&self, out: &mut impl Write, line: &[u8]) -> io::Result<()> {
@@ -247,10 +363,20 @@ struct Worker {
     /// without it.
     slow_now: bool,
     slow_before: bool,
+    conn_queue: Arc<Mutex<Option<Sender<Line>>>>,
+    connected: prom::Gauge,
+    flush_duration: prom::Histogram,
 }
 
 impl Worker {
-    fn new(key: String, settings: Settings, spool: Option<Spool>) -> Self {
+    fn new(
+        key: String,
+        settings: Settings,
+        spool: Option<Spool>,
+        conn_queue: Arc<Mutex<Option<Sender<Line>>>>,
+        connected: prom::Gauge,
+        flush_duration: prom::Histogram,
+    ) -> Self {
         Self {
             slow: drop_counter(&key, "slow_conn"),
             slow_spool: drop_counter(&key, "slow_spool"),
@@ -262,6 +388,9 @@ impl Worker {
             connection: None,
             slow_now: false,
             slow_before: false,
+            conn_queue,
+            connected,
+            flush_duration,
         }
     }
 
@@ -270,8 +399,9 @@ impl Worker {
         let start_dial = |worker: &Self| {
             let (dialled, settings) = (dialled.clone(), worker.settings.clone());
             let (bad_pickle, key) = (worker.bad_pickle.clone(), worker.key.clone());
+            let flush_duration = worker.flush_duration.clone();
             thread::spawn(move || {
-                let _ = dialled.send(dial(&key, &settings, bad_pickle));
+                let _ = dialled.send(dial(&key, &settings, bad_pickle, flush_duration));
             });
         };
         start_dial(&self);
@@ -302,7 +432,11 @@ impl Worker {
                 }
                 recv(dials) -> result => {
                     dialling = false;
-                    self.connection = result.ok().flatten();
+                    let connection = result.ok().flatten();
+                    self.connected.set(if connection.is_some() { 1 } else { 0 });
+                    *self.conn_queue.lock().unwrap_or_else(PoisonError::into_inner) =
+                        connection.as_ref().map(|connection| connection.queue.clone());
+                    self.connection = connection;
                     (self.slow_now, self.slow_before) = (false, false);
                 }
                 recv(closed) -> _ => self.retire(),
@@ -364,6 +498,11 @@ impl Worker {
     /// Closes the connection, letting it send what is queued, and returns everything that
     /// may not have arrived to the Spool.
     fn retire(&mut self) {
+        self.connected.set(0);
+        *self
+            .conn_queue
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = None;
         let Some(connection) = self.connection.take() else {
             return;
         };

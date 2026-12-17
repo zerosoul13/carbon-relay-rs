@@ -4,7 +4,8 @@ A Rust drop-in replacement for the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
 v1.5.22 (`e1c18be`). Status: released; behaviour is compared with that version in CI. Not yet run against real
 Grafana Cloud or production traffic, so shadow your Go relay before cutting over. Internal
-timers, histograms and meters are not reported yet.
+timers, histograms and meters are not reported to Graphite yet; native Prometheus metrics
+are available when `prometheus_addr` is set.
 
 ## Run
 
@@ -14,6 +15,22 @@ docker compose up -d --wait   # relay plus two stand-in carbon backends
 ```
 
 The image takes an upstream `carbon-relay-ng.ini`: `carbon-relay /etc/carbon-relay-ng.ini`.
+
+## Monitoring
+
+Set `prometheus_addr = "0.0.0.0:9110"` in the relay config to serve native Prometheus
+metrics at `GET /metrics` and a liveness check at `GET /health`. The address is optional;
+leaving it empty keeps the previous behaviour. Metric names, labels and buckets follow the
+shared [metrics contract](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/metrics-contract.md).
+
+```sh
+curl -s http://127.0.0.1:9110/metrics
+```
+
+The endpoint reports received, accepted, rejected, unroutable and delivered points,
+per-destination drops and errors, destination queue/connection state, spool intake depth,
+destination flush latency, build information and process memory. The Graphite counters
+continue to match upstream names and values; the Prometheus endpoint is additive.
 
 ## Benchmark
 
@@ -61,6 +78,7 @@ Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). â€œParity testedâ€
 | Spool | Burst intake during an outage | 10-slot intake; drops on burst | 10,000-point intake by default; replay never dropped | Deliberate difference (ADR 0005) |
 | Instrumentation | Counters reported to Graphite under upstream names | Yes | Yes | Parity tested (`instrumentation`) |
 | Instrumentation | Timers, histograms, meters and other gauges | Yes | Not reported yet (two memory gauges only) | Gap |
+| Observability | Native Prometheus `/metrics` endpoint | No | Yes, when `prometheus_addr` is set | Additive extension; shared stack metric contract |
 | Interfaces | Telnet admin interface and HTTP UI | Yes | Not provided | Out of scope (ADR 0001) |
 | Interfaces | Bad-metric retention and inspection | Yes | Not stored (`bad_metrics_max_age` ignored) | Not provided |
 | CLI | Config path argument and `version` subcommand | Yes | Yes | Supported |
@@ -81,9 +99,11 @@ Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). â€œParity testedâ€
    instead of being silently ignored.
 3. **No admin or HTTP interfaces.** `admin_addr` and `http_addr` are ignored with
    a warning; telnet admin commands and the HTTP UI are unavailable. Use the
-   Graphite counters for monitoring.
+   Graphite counters or the optional native Prometheus endpoint for monitoring.
 4. **Only counters are reported.** Internal timers, histograms, meters, and most
-   gauges are not emitted yet; counter names and values match upstream.
+   gauges are not emitted to Graphite yet; counter names and values match upstream.
+   Native Prometheus histograms and gauges are separate and available when
+   `prometheus_addr` is set.
 5. **Some settings are accepted but inert.** `log_level`, `pid_file`, `max_procs`,
    and `bad_metrics_max_age` are parsed without effect. CPU pinning via the OS
    still works; `max_procs` does not limit the Rust relay.
