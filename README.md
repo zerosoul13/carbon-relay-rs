@@ -2,7 +2,9 @@
 
 A Rust drop-in replacement for the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
-v1.5.22 (`e1c18be`). Status: **in migration, not ready for use**.
+v1.5.22 (`e1c18be`). Status: released; behaviour is compared with that version in CI. Not yet run against real
+Grafana Cloud or production traffic, so shadow your Go relay before cutting over. Internal
+timers, histograms and meters are not reported yet.
 
 ## Run
 
