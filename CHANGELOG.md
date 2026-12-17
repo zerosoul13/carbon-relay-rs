@@ -11,6 +11,9 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
   `prometheus_addr` setting. Covers accepted/rejected/unroutable points, destination
   delivery, drops, errors, queue and spool depth, connection state, flush latency,
   build info and process memory without changing upstream Graphite counters.
+- Linked the stack cutover kit from the README proof wall and callouts: config
+  compatibility auditor, Go spool drain/replay guide (ADR 0002), shadow/rollback
+  runbook and ClickHouse retention/backfill plan (in `graphite-rs-stack`).
 - Compatibility matrix and operational callouts in `README.md`, covering
   supported, parity-tested, deliberately different, out-of-scope and gap areas.
 - Versioned drop-in contract (`docs/contract/drop-in.md`) and executable witness
