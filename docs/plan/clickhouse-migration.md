@@ -1,6 +1,5 @@
 # Plan: ClickHouse storage sink
 
-Source blueprint: `C:\Users\angel\Downloads\rust_carbon_relay_migration_blueprint.md`
 Repo baseline: `carbon-relay-rs` 0.1.2 at `5033086` (`origin/main`).
 Status: plan only. Execution starts on the operator's explicit go.
 
