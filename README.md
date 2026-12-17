@@ -66,6 +66,19 @@ Before replacing a Go relay, let it drain its disk spool; this one refuses to st
 undrained one. Out of scope, and refused at startup: aggregations, rewriters, blocklists,
 AMQP, and Kafka, Pub/Sub and CloudWatch routes. The admin and HTTP interfaces are ignored.
 
+## Verified Drop-in Coverage
+
+The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
+weighted share of catalogued, in-scope capabilities that are Proven drop-in.
+**Baseline (2026-12-17): 0.0%** — 0 proven of 46 in-scope capabilities across the
+relay, cache and API replacements (28 tested, 3 partial, 15 gap; 11 out-of-scope
+excluded). A capability counts only when it is implemented, parity-tested,
+Lean-proven and visible on this matrix; nothing clears the Lean-proof gate yet.
+
+See [docs/scorecard/scorecard.md](docs/scorecard/scorecard.md) for the full
+scorecard, definition and movement rules. Regenerate with
+`python3 docs/scorecard/vdc.py` (weekly, or on merge).
+
 ## Compatibility matrix
 
 Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). This is the proof-status
