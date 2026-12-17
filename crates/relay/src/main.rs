@@ -8,6 +8,7 @@ mod imperatives;
 mod input;
 mod matcher;
 mod pickle;
+mod prom;
 mod ring;
 mod schemas;
 mod spool;
@@ -120,6 +121,15 @@ fn run(path: &str) -> Result<(), String> {
     let config = Config::parse(&text)?;
     if !config.admin_addr.is_empty() || !config.http_addr.is_empty() {
         eprintln!("warning: admin_addr and http_addr are not provided by this relay");
+    }
+    prom::init_process_metrics();
+    if !config.prometheus_addr.is_empty() {
+        prom::serve(&config.prometheus_addr).map_err(|error| {
+            format!(
+                "cannot listen on {:?} for Prometheus metrics: {error}",
+                config.prometheus_addr
+            )
+        })?;
     }
     let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(|e| e.to_string())?;
     let routes = config

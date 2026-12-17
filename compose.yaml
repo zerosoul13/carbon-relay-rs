@@ -9,7 +9,7 @@ services:
   relay:
     image: ${RELAY_IMAGE:-carbon-relay-rs:dev}
     build: .
-    ports: ["127.0.0.1:2003:2003", "127.0.0.1:2013:2013"]
+    ports: ["127.0.0.1:2003:2003", "127.0.0.1:2013:2013", "127.0.0.1:9110:9110"]
     volumes:
       - ./deploy/relay.ini:/etc/carbon-relay-ng.ini:ro
       - spool:/var/spool/carbon-relay-ng

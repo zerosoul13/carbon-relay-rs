@@ -22,9 +22,10 @@ pub enum Protocol {
 
 fn handle(protocol: Protocol, source: impl Read, table: &Table) {
     match protocol {
-        Protocol::Plain => read_lines(source, table),
+        Protocol::Plain => read_lines(source, table, protocol),
         Protocol::Pickle => {
             if let Err(error) = pickle::read_frames(BufReader::new(source), table) {
+                table.framing_error(protocol);
                 eprintln!("pickle input: {error}");
             }
         }
@@ -124,7 +125,7 @@ impl Inputs {
 }
 
 /// Splits like Go's `ScanLines`: one trailing `\r` is removed and a final line needs no `\n`.
-fn read_lines(source: impl Read, table: &Table) {
+fn read_lines(source: impl Read, table: &Table, protocol: Protocol) {
     let mut reader = BufReader::new(source);
     let mut line = Vec::new();
     loop {
@@ -135,13 +136,14 @@ fn read_lines(source: impl Read, table: &Table) {
                 if line.last() == Some(&b'\n') {
                     line.pop();
                 } else if n as u64 == MAX_LINE {
+                    table.framing_error(protocol);
                     eprintln!("plain input: line too long");
                     return;
                 }
                 if line.last() == Some(&b'\r') {
                     line.pop();
                 }
-                table.dispatch(&line);
+                table.dispatch(protocol, &line);
             }
             Err(error) => {
                 eprintln!("plain input: {error}");

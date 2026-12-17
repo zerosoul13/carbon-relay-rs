@@ -20,6 +20,8 @@ pub struct Config {
     pub pickle_addr: String,
     pub admin_addr: String,
     pub http_addr: String,
+    /// Optional native Prometheus endpoint address (`host:port`). Empty disables it.
+    pub prometheus_addr: String,
     pub spool_dir: String,
     pub plain_read_timeout: Option<String>,
     pub pickle_read_timeout: Option<String>,
