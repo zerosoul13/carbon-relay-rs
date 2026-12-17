@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to carbon-relay-rs are recorded here. Versions match the
+`carbon-relay` crate and the release tags; dates are the tag/commit dates.
+
+## [Unreleased]
+
+### Added
+
+- Compatibility matrix and operational callouts in `README.md`, covering
+  supported, parity-tested, deliberately different, out-of-scope and gap areas.
+- This changelog.
+
+### Changed
+
+- Documented steady, saturated and spooled-outage benchmark baselines against
+  the Go Oracle in `README.md`, linking to the benchmark pull request.
+
+Note: the load-test harness and result files live in benchmark PR #37 until it
+is merged.
+
+## [0.1.2] - 2026-12-16
+
+### Fixed
+
+- Consistent-hashing ring placement now matches Go when ring keys collide,
+  including upload of Go's sort order vectors and 20,000-key parity coverage.
+
+## [0.1.1] - 2026-12-16
+
+### Fixed
+
+- Timestamp conversion now matches Go (`uint32(float64)` edge cases); added
+  differential fuzzing across validation settings and UDP input parity.
+- Accept `addRoute grafanaNet` init commands and zero `connbuf`/sleep options
+  where upstream accepts them.
+
+## [0.1.0] - 2026-12-16
+
+### Added
+
+- Parity release for the ingestion and delivery paths of carbon-relay-ng
+  v1.5.22: plaintext (TCP/UDP) and pickle inputs; `sendAllMatch`,
+  `sendFirstMatch`, `consistentHashing`, `consistentHashing-v2`, and `grafanaNet`
+  routes; carbon destinations; matchers; validation; and `[init] addRoute`
+  commands.
+- Disk spool with at-least-once redelivery, proven under backend outage and
+  `kill -9` recovery.
+- Upstream-named Graphite counters; operational CLI (`version`), container
+  image, compose smoke test, dependency checks, and CPU benchmark gate.
+- Parity harness running the Go Oracle and Rust relay side by side.
