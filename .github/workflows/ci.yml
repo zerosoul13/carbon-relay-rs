@@ -24,7 +24,7 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -eu
-          args="--stack-dir .proof-stack --component relay --component-dir . --offline"
+          args="--stack-dir .proof-stack --component relay --component-dir relay=. --offline"
           if [ -n "${BASE_REF:-}" ]; then
             git fetch --no-tags --quiet origin "refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
             args="$args --base-ref origin/${BASE_REF}"
