@@ -6,12 +6,12 @@
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -288,99 +288,6 @@ fn witness_out_of_scope_config_fails_closed_in_rust() {
         let _ = relay.kill();
         let _ = relay.wait();
     }
-}
-
-fn metric_names(binary: &Path, tag: &str) -> BTreeSet<String> {
-    let dir = TempDir::new(tag);
-    let stats = TcpListener::bind("127.0.0.1:0").expect("bind stats");
-    let stats_port = stats.local_addr().expect("stats address").port();
-    let collected = Arc::new(Mutex::new(String::new()));
-    let reports = collected.clone();
-    thread::spawn(move || {
-        for stream in stats.incoming().flatten() {
-            let reports = reports.clone();
-            thread::spawn(move || {
-                let mut stream = stream;
-                let mut report = String::new();
-                if stream.read_to_string(&mut report).is_ok() {
-                    reports.lock().expect("lock").push_str(&report);
-                }
-            });
-        }
-    });
-    let sink = Sink::start();
-    let listen = free_port();
-    let pickle = free_port();
-    let config = write_config(
-        &dir.0,
-        &format!(
-            "{}[[route]]\nkey = \"all\"\ntype = \"sendAllMatch\"\n\
-             destinations = [\"127.0.0.1:{}\"]\n\
-             [instrumentation]\ngraphite_addr = \"127.0.0.1:{stats_port}\"\n\
-             graphite_interval = 1000\n",
-            base_config("metrics", listen, pickle, &dir.0),
-            sink.port
-        ),
-    );
-    let log_path = dir.0.join("relay.log");
-    let mut relay = spawn(binary, &config, &log_path);
-    assert!(
-        wait_port(listen, Duration::from_secs(3)),
-        "{tag} relay did not listen; log: {}",
-        read_log(&log_path)
-    );
-    assert!(sink.wait_connected(Duration::from_secs(3)));
-    let mut client = TcpStream::connect(("127.0.0.1", listen)).expect("connect");
-    client.write_all(&corpus(50)).expect("send corpus to relay");
-    drop(client);
-    thread::sleep(Duration::from_millis(2600));
-    let _ = relay.kill();
-    let _ = relay.wait();
-    thread::sleep(Duration::from_millis(200));
-    collected
-        .lock()
-        .expect("lock")
-        .lines()
-        .filter_map(|line| line.split_whitespace().next())
-        .filter(|name| name.starts_with("service_is_"))
-        .map(str::to_string)
-        .collect()
-}
-
-#[test]
-fn witness_rust_omits_timers_histograms_and_gauges() {
-    let go = metric_names(&oracle_binary(), "instr-go");
-    let rust = metric_names(&subject_binary(), "instr-rust");
-    assert!(
-        go.iter().any(|name| name.contains(".mtype_is_count.")),
-        "Go Oracle did not report count metrics: {go:#?}"
-    );
-    assert!(
-        go.iter().any(|name| name.contains("what_is_durationWrite")),
-        "Go Oracle did not report durationWrite: {go:#?}"
-    );
-    assert!(
-        go.iter().any(|name| name.contains("what_is_FlushSize")),
-        "Go Oracle did not report FlushSize: {go:#?}"
-    );
-    assert!(
-        rust.iter().any(|name| name.contains(".mtype_is_counter.")),
-        "Rust relay did not report counters: {rust:#?}"
-    );
-    assert!(
-        !rust.iter().any(|name| name.contains(".mtype_is_count.")),
-        "Rust relay unexpectedly reports count metrics: {rust:#?}"
-    );
-    assert!(
-        !rust
-            .iter()
-            .any(|name| name.contains("what_is_durationWrite")),
-        "Rust relay unexpectedly reports durationWrite: {rust:#?}"
-    );
-    assert!(
-        !rust.iter().any(|name| name.contains("what_is_FlushSize")),
-        "Rust relay unexpectedly reports FlushSize: {rust:#?}"
-    );
 }
 
 #[test]

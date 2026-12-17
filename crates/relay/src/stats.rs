@@ -14,7 +14,7 @@
 //! is meaningful for a Rust process is reported here (see [`statsmt_report`]); the
 //! Go-GC-only series are excluded by ADR (a Rust process has no Go runtime).
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
@@ -530,6 +530,7 @@ pub fn send_reports(address: String, instance: String, interval: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     fn series_names(report: &str) -> BTreeSet<String> {
         report

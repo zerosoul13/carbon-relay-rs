@@ -3,8 +3,8 @@
 A Rust drop-in replacement for the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
 v1.5.22 (`e1c18be`). Status: released; behaviour is compared with that version in CI. Not yet run against real
-Grafana Cloud or production traffic, so shadow your Go relay before cutting over. Internal
-timers, histograms and meters are not reported yet.
+Grafana Cloud or production traffic, so shadow your Go relay before cutting over. Timer,
+histogram and gauge series names match the Oracle; the Go-runtime GC series are not emitted.
 
 ## Run
 
@@ -60,7 +60,8 @@ Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). â€œParity testedâ€
 | Spool | On-disk spool format and cross-version migration | `nsqd.DiskQueue` format | Own segment format | Deliberately incompatible (ADR 0002): drain the Go spool before cutover |
 | Spool | Burst intake during an outage | 10-slot intake; drops on burst | 10,000-point intake by default; replay never dropped | Deliberate difference (ADR 0005) |
 | Instrumentation | Counters reported to Graphite under upstream names | Yes | Yes | Parity tested (`instrumentation`) |
-| Instrumentation | Timers, histograms, meters and other gauges | Yes | Not reported yet (two memory gauges only) | Gap |
+| Instrumentation | Timers, histograms and gauges | Yes | Yes | Parity tested by series name (`instrumentation::metric_series_names_match`) |
+| Instrumentation | Go runtime GC and graphite reporter-internal series | Yes | Not reported | Out of scope (no Go runtime); `process.*` and `/proc`-mapped `memory.*` series are reported |
 | Interfaces | Telnet admin interface and HTTP UI | Yes | Not provided | Out of scope (ADR 0001) |
 | Interfaces | Bad-metric retention and inspection | Yes | Not stored (`bad_metrics_max_age` ignored) | Not provided |
 | CLI | Config path argument and `version` subcommand | Yes | Yes | Supported |
@@ -82,8 +83,11 @@ Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). â€œParity testedâ€
 3. **No admin or HTTP interfaces.** `admin_addr` and `http_addr` are ignored with
    a warning; telnet admin commands and the HTTP UI are unavailable. Use the
    Graphite counters for monitoring.
-4. **Only counters are reported.** Internal timers, histograms, meters, and most
-   gauges are not emitted yet; counter names and values match upstream.
+4. **Instrumentation is parity-tested by series name.** Counter names and values
+   match upstream; timer, histogram and gauge series names match too. The
+   Go-runtime GC series and the Go graphite reporter's internal series are not
+   emitted (there is no Go runtime); `process.*` and `/proc`-mapped `memory.*`
+   series are reported instead.
 5. **Some settings are accepted but inert.** `log_level`, `pid_file`, `max_procs`,
    and `bad_metrics_max_age` are parsed without effect. CPU pinning via the OS
    still works; `max_procs` does not limit the Rust relay.
