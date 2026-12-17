@@ -2,6 +2,8 @@
 
 use md5::{Digest, Md5};
 
+use crate::go_sort;
+
 /// Points per Destination on the Ring.
 const REPLICAS: usize = 100;
 
@@ -38,7 +40,8 @@ impl Ring {
                 })
                 .collect();
             entries.extend(added);
-            entries.sort_by(|a, b| (a.0, &a.1, &a.2).cmp(&(b.0, &b.1, &b.2)));
+            // Entries of different Destinations can be equal here, so the algorithm matters.
+            go_sort::sort(&mut entries, |a, b| (a.0, &a.1, &a.2) < (b.0, &b.1, &b.2));
         }
         Self { entries }
     }

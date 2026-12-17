@@ -2,6 +2,7 @@ mod config;
 mod destination;
 mod disk;
 mod duration;
+mod go_sort;
 mod grafananet;
 mod imperatives;
 mod input;
