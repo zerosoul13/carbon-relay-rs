@@ -16,11 +16,15 @@ fn counters(binary: &Path) -> BTreeMap<String, String> {
     let received = Arc::new(Mutex::new(String::new()));
     let reports = received.clone();
     thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut report = String::new();
-            if stream.is_ok_and(|mut s| s.read_to_string(&mut report).is_ok()) {
-                reports.lock().expect("lock").push_str(&report);
-            }
+        // The Go relay also holds a second connection open, so each needs its own reader.
+        for mut stream in listener.incoming().flatten() {
+            let reports = reports.clone();
+            thread::spawn(move || {
+                let mut report = String::new();
+                if stream.read_to_string(&mut report).is_ok() {
+                    reports.lock().expect("lock").push_str(&report);
+                }
+            });
         }
     });
     let routes = format!(
