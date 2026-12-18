@@ -83,8 +83,10 @@ scorecard, definition and movement rules. Regenerate with
 
 ## Compatibility matrix
 
-Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). This is the proof-status
-table for the relay contract clauses (`docs/contract/drop-in.md`). “Parity tested” means
+Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). This matrix lists
+capability rows; the per-clause proof-status table for the relay contract clauses
+([`docs/contract/drop-in.md`](docs/contract/drop-in.md)) is
+[`docs/proof-status.md`](docs/proof-status.md), checked by CI. “Parity tested” means
 `crates/parity` runs both binaries side by side and compares the bytes delivered; parity
 is test evidence, not a Lean proof. No clause currently has a Lean implementation-refinement
 proof, so no row is **Proven drop-in**.

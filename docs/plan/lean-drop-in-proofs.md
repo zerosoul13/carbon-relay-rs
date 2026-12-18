@@ -2,6 +2,16 @@
 
 Tracking issue: [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40)
 
+Per-clause proof status: [`docs/proof-status.md`](../proof-status.md).
+The stack-wide definition of implementation refinement, the model-to-code
+approach and trusted computing base, cost estimates, and the BRO-14 decision
+are in
+[graphite-rs-stack ADR 0002](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/adr/0002-lean-implementation-refinement-proof-bar.md)
+and the
+[Lean implementation-refinement plan](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/plan/lean-implementation-refinement.md).
+Until a machine-checked refinement proof exists for a clause, its status stays
+**Tested (proof pending)** or **Partial**, never **Proven drop-in**.
+
 ## Goal
 
 Replace the informal "drop-in replacement" claim with a versioned contract and
