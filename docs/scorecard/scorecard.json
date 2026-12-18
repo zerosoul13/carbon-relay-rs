@@ -20,17 +20,17 @@
     }
   },
   "counts": {
-    "proven": 0,
+    "proven": 1,
     "tested": 30,
     "partial": 3,
     "gap": 12,
     "out_of_scope": 13
   },
-  "in_scope_count": 45,
+  "in_scope_count": 46,
   "out_of_scope_count": 13,
-  "proven_count": 0,
-  "vdc": 0.0,
-  "tested_coverage_diagnostic": 0.6666666666666666,
+  "proven_count": 1,
+  "vdc": 0.021739130434782608,
+  "tested_coverage_diagnostic": 0.6739130434782609,
   "per_component": {
     "relay": {
       "in_scope": 24,
@@ -41,8 +41,8 @@
       "out_of_scope": 10
     },
     "cache": {
-      "in_scope": 15,
-      "proven": 0,
+      "in_scope": 16,
+      "proven": 1,
       "tested": 9,
       "partial": 0,
       "gap": 6,
@@ -771,6 +771,20 @@
       "readme_visible": "yes",
       "evidence": "go-carbon-rs README; golden-signal config.check",
       "status": "tested"
+    },
+    {
+      "id": "cache.config.write-strategy-rejection",
+      "component": "cache",
+      "area": "Config",
+      "capability": "Unsupported cache write-strategy rejected with required diagnostics (DROP-CFG-02)",
+      "scope": "in",
+      "weight": 1.0,
+      "implemented": "yes",
+      "parity_tested": "yes",
+      "lean_proven": "yes",
+      "readme_visible": "yes",
+      "evidence": "conformance config-invalid; go-carbon-rs README DROP-CFG-02 Proven drop-in; Lean refines_DROP_CFG_02 in graphite-rs-stack proofs/lean/Refinement/ConfigPolicy.lean with refinement-manifest.json",
+      "status": "proven"
     },
     {
       "id": "api.render",

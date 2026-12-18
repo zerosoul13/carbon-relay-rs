@@ -2,11 +2,11 @@
 
 One number the team follows for the Graphite modernization: the weighted share of catalogued, in-scope capabilities that are **Proven drop-in**.
 
-## Score — 0.0%
+## Score — 2.2%
 
-**0** proven of **45** in-scope capabilities (13 out-of-scope capabilities excluded).
+**1** proven of **46** in-scope capabilities (13 out-of-scope capabilities excluded).
 
-Parity diagnostic: **66.7%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
+Parity diagnostic: **67.4%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that is ahead of the Lean-refinement headline). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
 Baseline date: **2026-12-18**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
@@ -20,7 +20,7 @@ Pinned oracle versions:
 
 | Status | Count | Definition |
 | --- | --- | --- |
-| Proven drop-in | 0 | implemented + parity-tested + Lean-proven + README-visible |
+| Proven drop-in | 1 | implemented + parity-tested + Lean-proven + README-visible |
 | Tested (proof pending) | 30 | implemented + parity-tested + README-visible; Lean proof pending |
 | Partial | 3 | implemented but missing parity evidence and/or README visibility |
 | Gap | 12 | in-scope but not implemented |
@@ -31,7 +31,7 @@ Pinned oracle versions:
 | Component | In scope | Proven | Tested | Partial | Gap | Out of scope |
 | --- | --- | --- | --- | --- | --- | --- |
 | relay | 24 | 0 | 19 | 3 | 2 | 10 |
-| cache | 15 | 0 | 9 | 0 | 6 | 2 |
+| cache | 16 | 1 | 9 | 0 | 6 | 2 |
 | api | 6 | 0 | 2 | 0 | 4 | 1 |
 
 ## Movement rules
@@ -43,7 +43,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 3. **lean_proven** — a Lean 4 proof linked to the implementation (refinement), not just a model check.
 4. **readme_visible** — the capability appears on the compatibility matrix / README.
 
-> Note: go-carbon-rs has Lean proofs of the *contract model* in graphite-rs-stack, but they explicitly exclude implementation refinement, so no cache capability is Proven yet. The relay has no Lean proofs at all. This is why the baseline is 0%.
+> Note: only capabilities with a Lean implementation-refinement proof linked to Rust source hashes count as Proven drop-in. At this snapshot go-carbon-rs has one (`DROP-CFG-02` / `cache.config.write-strategy-rejection`); its other Lean proofs check the contract model only, and the relay has no Lean proofs.
 
 ## Capability catalog
 
@@ -100,6 +100,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `cache.dump-restore` | cache | Ops | USR2 dump/restore of the cache | Gap | upstream go-carbon feature; not evidenced |
 | `cache.config-reload` | cache | Ops | HUP config reload (whisper, storage-schemas, storage-aggregation) | Gap | upstream go-carbon feature; not evidenced |
 | `cache.config.toml` | cache | Config | Classic go-carbon TOML config (deny_unknown_fields, kebab-case keys) | Tested (proof pending) | go-carbon-rs README; golden-signal config.check |
+| `cache.config.write-strategy-rejection` | cache | Config | Unsupported cache write-strategy rejected with required diagnostics (DROP-CFG-02) | Proven drop-in | conformance config-invalid; go-carbon-rs README DROP-CFG-02 Proven drop-in; Lean refines_DROP_CFG_02 in graphite-rs-stack proofs/lean/Refinement/ConfigPolicy.lean with refinement-manifest.json |
 | `api.render` | api | Render | /render HTTP API (graphite-web rendering) | Tested (proof pending) | golden-signal render (16/16, graphite-rs-stack) |
 | `api.tags` | api | Render | Tagged series rendering | Tested (proof pending) | golden-signal tags (16/16, graphite-rs-stack) |
 | `api.metrics-find` | api | Render | /metrics/find | Gap | graphite-api upstream endpoint; not evidenced in this checkout |
