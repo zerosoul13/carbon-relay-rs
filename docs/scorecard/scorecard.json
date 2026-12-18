@@ -23,14 +23,14 @@
     "proven": 0,
     "tested": 29,
     "partial": 3,
-    "gap": 14,
-    "out_of_scope": 12
+    "gap": 13,
+    "out_of_scope": 13
   },
-  "in_scope_count": 46,
-  "out_of_scope_count": 12,
+  "in_scope_count": 45,
+  "out_of_scope_count": 13,
   "proven_count": 0,
   "vdc": 0.0,
-  "tested_coverage_diagnostic": 0.6304347826086957,
+  "tested_coverage_diagnostic": 0.6444444444444445,
   "per_component": {
     "relay": {
       "in_scope": 24,
@@ -41,12 +41,12 @@
       "out_of_scope": 10
     },
     "cache": {
-      "in_scope": 16,
+      "in_scope": 15,
       "proven": 0,
       "tested": 8,
       "partial": 0,
-      "gap": 8,
-      "out_of_scope": 1
+      "gap": 7,
+      "out_of_scope": 2
     },
     "api": {
       "in_scope": 6,
@@ -707,14 +707,14 @@
       "component": "cache",
       "area": "API",
       "capability": "Carbonlink cache queries from graphite-web",
-      "scope": "in",
-      "weight": 1.0,
-      "implemented": "no",
-      "parity_tested": "no",
-      "lean_proven": "no",
-      "readme_visible": "no",
-      "evidence": "upstream go-carbon feature; not evidenced",
-      "status": "gap"
+      "scope": "out",
+      "weight": 0.0,
+      "implemented": "-",
+      "parity_tested": "-",
+      "lean_proven": "-",
+      "readme_visible": "yes",
+      "evidence": "deliberately excluded (go-carbon-rs ADR 0001): graphite-api reads ClickHouse directly; [carbonlink] enabled = true fails startup with carbonlink.enabled",
+      "status": "out_of_scope"
     },
     {
       "id": "cache.grpc",

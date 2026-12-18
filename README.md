@@ -1,6 +1,6 @@
 # carbon-relay-rs
 
-> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-18`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
+> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-17`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
 
 A Rust port of the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
@@ -74,8 +74,8 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
-**Baseline (2026-12-18): 0.0%** — 0 proven of 46 in-scope capabilities across the
-relay, cache and API replacements (29 tested, 3 partial, 14 gap; 12 out-of-scope
+**Baseline (2026-12-18): 0.0%** — 0 proven of 45 in-scope capabilities across the
+relay, cache and API replacements (29 tested, 3 partial, 13 gap; 13 out-of-scope
 excluded). A capability counts only when it is implemented, parity-tested,
 Lean-proven and visible on this matrix; nothing clears the Lean-proof gate yet.
 

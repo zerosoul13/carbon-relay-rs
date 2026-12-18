@@ -98,14 +98,17 @@ The `weight` column is present so a later phase can move to non-equal weights
 
 ## Current snapshot (2026-12-18)
 
-**VDC = 0.0%** — 0 proven of 46 in-scope capabilities (29 tested, 3 partial,
-14 gap; 12 out-of-scope excluded).
+**VDC = 0.0%** — 0 proven of 45 in-scope capabilities (29 tested, 3 partial,
+13 gap; 13 out-of-scope excluded).
 
-Parity diagnostic: **63.0%** of in-scope capabilities are Proven or parity-tested
-(29 of 46) — the drop-in progress that stays invisible while the Lean-refinement
+Parity diagnostic: **64.4%** of in-scope capabilities are Proven or parity-tested
+(29 of 45) — the drop-in progress that stays invisible while the Lean-refinement
 gate holds the headline at 0%. The generated `scorecard.md` surfaces this
 diagnostic beside the headline; `scorecard.json` records it as
 `tested_coverage_diagnostic`.
+
+`cache.carbonlink` moved from Gap to Out of scope on 2026-12-18 (go-carbon-rs
+ADR 0001: recent points are read through graphite-api directly from ClickHouse).
 
 The proven slice is empty because no capability has an implementation-linked
 Lean proof yet: the relay has no Lean proofs, and go-carbon-rs's Lean proofs
