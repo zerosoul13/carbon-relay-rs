@@ -21,20 +21,45 @@ const QUIET_PERIOD: Duration = Duration::from_millis(2500);
 const DELIVERY_LIMIT: Duration = Duration::from_secs(60);
 
 pub fn oracle_binary() -> PathBuf {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/oracle/carbon-relay-ng");
-    assert!(path.exists(), "Oracle missing: run scripts/build-oracle.sh");
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("crates/parity is two levels below the workspace root");
+    let path = workspace.join("target/oracle/carbon-relay-ng");
+    assert!(
+        path.is_file(),
+        "pinned Go oracle not found at {}: run `./scripts/build-oracle.sh` from the \
+         repository root (requires Go 1.26.12+ and git; see README.md Testing section)",
+        path.display()
+    );
     path
 }
 
 /// The binary under test, from `PARITY_SUBJECT`. The value `oracle` checks the harness itself.
 /// There is no default, so a missing setting cannot pass as a tested subject.
 pub fn subject_binary() -> PathBuf {
-    let value =
-        std::env::var_os("PARITY_SUBJECT").expect("set PARITY_SUBJECT to a path or `oracle`");
+    let value = std::env::var_os("PARITY_SUBJECT").unwrap_or_else(|| {
+        panic!(
+            "PARITY_SUBJECT is not set: build the Rust relay with \
+             `cargo build --locked --release -p carbon-relay`, then run \
+             `PARITY_SUBJECT=\"$PWD/target/release/carbon-relay\" cargo test --workspace --locked` \
+             from the repository root (or set PARITY_SUBJECT=oracle to check the harness \
+             itself). See README.md Testing section."
+        )
+    });
     if value == "oracle" {
         oracle_binary()
     } else {
-        PathBuf::from(value)
+        let path = PathBuf::from(value);
+        assert!(
+            path.is_file(),
+            "PARITY_SUBJECT={} is not a file: build the Rust relay with \
+             `cargo build --locked --release -p carbon-relay` and pass an absolute path, \
+             e.g. `PARITY_SUBJECT=\"$PWD/target/release/carbon-relay\"` from the repository \
+             root (tests run from crates/parity). See README.md Testing section.",
+            path.display()
+        );
+        path
     }
 }
 

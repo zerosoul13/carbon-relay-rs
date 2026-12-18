@@ -36,6 +36,53 @@ docker compose up -d --wait   # relay plus two stand-in carbon backends
 
 The image takes an upstream `carbon-relay-ng.ini`: `carbon-relay /etc/carbon-relay-ng.ini`.
 
+## Testing
+
+The full suite includes black-box parity tests (`crates/parity`) that run the pinned
+Go relay (`carbon-relay-ng` v1.5.22, `e1c18be`) side by side with the Rust relay.
+Local prerequisites match CI:
+
+- Rust 1.95.0 via `rustup` (selected automatically by `rust-toolchain.toml`).
+- Go 1.26.12 or newer on `PATH` (CI sets up Go 1.26; the pinned upstream `go.mod`
+  requires `go 1.26.12`). The first oracle build also needs `git` and network access
+  to clone `grafana/carbon-relay-ng`.
+- `PARITY_SUBJECT`, the path to the Rust relay binary under test. Use an absolute
+  path: tests run with their working directory at `crates/parity`, so a `target/...`
+  path relative to the repository root will not resolve.
+
+From the repository root:
+
+```sh
+./scripts/build-oracle.sh
+cargo build --locked --release -p carbon-relay
+PARITY_SUBJECT="$PWD/target/release/carbon-relay" cargo test --workspace --locked
+```
+
+`./scripts/build-oracle.sh` clones upstream into `upstream/` and builds
+`target/oracle/carbon-relay-ng`; it reuses an existing `upstream/` checkout and
+checks out commit `e1c18be` before building. CI runs the same prerequisites:
+`./scripts/build-oracle.sh`, `cargo build --locked --release -p carbon-relay`, then
+`cargo test --locked` with `PARITY_SUBJECT` set to the absolute path of the release
+binary. `cargo test --locked` and `cargo test --workspace --locked` are equivalent
+because the workspace members are `parity` and `relay`.
+
+To check the parity harness itself with the Go oracle as the subject:
+
+```sh
+PARITY_SUBJECT=oracle cargo test --workspace --locked
+```
+
+Unit and relay-endpoint tests that do not use the oracle can run without either
+prerequisite:
+
+```sh
+cargo test --locked -p carbon-relay
+```
+
+The full suite fails fast with an actionable message rather than skipping when
+`target/oracle/carbon-relay-ng` or `PARITY_SUBJECT` is missing; a missing prerequisite
+is never reported as a passing parity test.
+
 ## Monitoring
 
 Set `prometheus_addr = "0.0.0.0:9110"` in the relay config to serve native Prometheus
