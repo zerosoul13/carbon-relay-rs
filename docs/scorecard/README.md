@@ -98,26 +98,29 @@ The `weight` column is present so a later phase can move to non-equal weights
 
 ## Current snapshot (2026-12-18)
 
-**VDC = 0.0%** — 0 proven of 45 in-scope capabilities (30 tested, 3 partial,
+**VDC = 2.2%** — 1 proven of 46 in-scope capabilities (30 tested, 3 partial,
 12 gap; 13 out-of-scope excluded).
 
-Parity diagnostic: **66.7%** of in-scope capabilities are Proven or parity-tested
-(30 of 45) — the drop-in progress that stays invisible while the Lean-refinement
-gate holds the headline at 0%. The generated `scorecard.md` surfaces this
-diagnostic beside the headline; `scorecard.json` records it as
-`tested_coverage_diagnostic`.
+Parity diagnostic: **67.4%** of in-scope capabilities are Proven or parity-tested
+(31 of 46). The generated `scorecard.md` surfaces this diagnostic beside the
+headline; `scorecard.json` records it as `tested_coverage_diagnostic`.
 
 `cache.carbonlink` moved from Gap to Out of scope on 2026-12-18 (go-carbon-rs
 ADR 0001: recent points are read through graphite-api directly from ClickHouse).
 `cache.storage.aggregation` moved from Gap to Tested (proof pending) on
 2026-12-18 (BRO-30: `storage-aggregation.conf` rollups with `DROP-STO-03`).
 
-The proven slice is empty because no capability has an implementation-linked
-Lean proof yet: the relay has no Lean proofs, and go-carbon-rs's Lean proofs
-check the contract *model* in graphite-rs-stack but explicitly exclude
-implementation refinement. The parity evidence is strong (30 capabilities are
-tested), so the binding constraint on the north star is the Lean refinement
-proof, not parity.
+`cache.config.toml` was split to catalogue the write-strategy rejection
+behaviour separately as `cache.config.write-strategy-rejection`. That
+capability moved to **Proven drop-in** on 2026-12-18 (BRO-47): go-carbon-rs
+`DROP-CFG-02` has a machine-checked Lean implementation-refinement theorem
+(`refines_DROP_CFG_02`) tying the Charon/Aeneas-translated
+`crates/config-policy` pure core to the general contract model, with Rust
+source SHA-256s in `graphite-rs-stack/proofs/lean/refinement-manifest.json`,
+plus passing `config-invalid` conformance evidence. Config parsing/acceptance
+(`cache.config.toml`) and all other capabilities remain unproven: the relay has
+no Lean proofs and the remaining go-carbon-rs Lean proofs check the contract
+*model* only.
 
 ## Review
 

@@ -177,9 +177,9 @@ def render_markdown(result: dict) -> str:
     lines.append("")
     lines.append(
         f"Parity diagnostic: **{_pct(result['tested_coverage_diagnostic'])}** of in-scope "
-        "capabilities are Proven or parity-tested (the drop-in progress that stays invisible "
-        "while the Lean-refinement gate holds the headline at 0%). Recorded as "
-        "`tested_coverage_diagnostic` in `scorecard.json`."
+        "capabilities are Proven or parity-tested (the drop-in progress that is ahead of "
+        "the Lean-refinement headline). Recorded as `tested_coverage_diagnostic` in "
+        "`scorecard.json`."
     )
     lines.append("")
     lines.append(f"Baseline date: **{result['date']}**. Weighting: **{result['weighting']}**.")
@@ -239,9 +239,10 @@ def render_markdown(result: dict) -> str:
     )
     lines.append("")
     lines.append(
-        "> Note: go-carbon-rs has Lean proofs of the *contract model* in graphite-rs-stack, "
-        "but they explicitly exclude implementation refinement, so no cache capability is "
-        "Proven yet. The relay has no Lean proofs at all. This is why the baseline is 0%."
+        "> Note: only capabilities with a Lean implementation-refinement proof linked to "
+        "Rust source hashes count as Proven drop-in. At this snapshot go-carbon-rs has one "
+        "(`DROP-CFG-02` / `cache.config.write-strategy-rejection`); its other Lean proofs "
+        "check the contract model only, and the relay has no Lean proofs."
     )
     lines.append("")
     lines.append("## Capability catalog")

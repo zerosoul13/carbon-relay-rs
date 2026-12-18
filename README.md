@@ -74,11 +74,16 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
-**Baseline (2026-12-18): 0.0%** — 0 proven of 45 in-scope capabilities across the
+**Current (2026-12-18): 2.2%** — 1 proven of 46 in-scope capabilities across the
 relay, cache and API replacements (30 tested, 3 partial, 12 gap; 13 out-of-scope
-excluded). BRO-30 moved `cache.storage.aggregation` from Gap to **Tested
-(proof pending)** with the [go-carbon-rs evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020). A capability counts only when it is implemented, parity-tested,
-Lean-proven and visible on this matrix; nothing clears the Lean-proof gate yet.
+excluded). BRO-47 added `cache.config.write-strategy-rejection` as **Proven
+drop-in** with the `go-carbon-rs` `DROP-CFG-02` implementation-refinement proof
+(`refines_DROP_CFG_02`, tied to Rust source hashes in
+`graphite-rs-stack/proofs/lean/refinement-manifest.json`) and `config-invalid`
+conformance. BRO-30 moved `cache.storage.aggregation` from Gap to **Tested
+(proof pending)** with the [go-carbon-rs evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020).
+A capability counts only when it is implemented, parity-tested, Lean-proven and
+visible on this matrix.
 
 See [docs/scorecard/scorecard.md](docs/scorecard/scorecard.md) for the full
 scorecard, definition and movement rules. Regenerate with
