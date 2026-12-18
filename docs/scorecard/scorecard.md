@@ -4,9 +4,9 @@ One number the team follows for the Graphite modernization: the weighted share o
 
 ## Score — 0.0%
 
-**0** proven of **46** in-scope capabilities (12 out-of-scope capabilities excluded).
+**0** proven of **45** in-scope capabilities (13 out-of-scope capabilities excluded).
 
-Parity diagnostic: **63.0%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
+Parity diagnostic: **64.4%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
 Baseline date: **2026-12-18**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
@@ -23,15 +23,15 @@ Pinned oracle versions:
 | Proven drop-in | 0 | implemented + parity-tested + Lean-proven + README-visible |
 | Tested (proof pending) | 29 | implemented + parity-tested + README-visible; Lean proof pending |
 | Partial | 3 | implemented but missing parity evidence and/or README visibility |
-| Gap | 14 | in-scope but not implemented |
-| Out of scope | 12 | deliberate non-goal (weight 0, excluded) |
+| Gap | 13 | in-scope but not implemented |
+| Out of scope | 13 | deliberate non-goal (weight 0, excluded) |
 
 ## By component
 
 | Component | In scope | Proven | Tested | Partial | Gap | Out of scope |
 | --- | --- | --- | --- | --- | --- | --- |
 | relay | 24 | 0 | 19 | 3 | 2 | 10 |
-| cache | 16 | 0 | 8 | 0 | 8 | 1 |
+| cache | 15 | 0 | 8 | 0 | 7 | 2 |
 | api | 6 | 0 | 2 | 0 | 4 | 1 |
 
 ## Movement rules
@@ -95,7 +95,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `cache.input.stream` | cache | Input | Compact binary stream input (autodetect, optional zstd) | Gap | upstream go-carbon feature; not in go-carbon-rs ingestion slice |
 | `cache.input.http` | cache | Input | HTTP input | Gap | upstream go-carbon feature; not evidenced |
 | `cache.input.kafka` | cache | Input | Apache Kafka input | Gap | upstream go-carbon feature; not evidenced |
-| `cache.carbonlink` | cache | API | Carbonlink cache queries from graphite-web | Gap | upstream go-carbon feature; not evidenced |
+| `cache.carbonlink` | cache | API | Carbonlink cache queries from graphite-web | Out of scope | deliberately excluded (go-carbon-rs ADR 0001): graphite-api reads ClickHouse directly; [carbonlink] enabled = true fails startup with carbonlink.enabled |
 | `cache.grpc` | cache | API | Carbonlink-like gRPC API | Gap | upstream go-carbon feature; not evidenced |
 | `cache.dump-restore` | cache | Ops | USR2 dump/restore of the cache | Gap | upstream go-carbon feature; not evidenced |
 | `cache.config-reload` | cache | Ops | HUP config reload (whisper, storage-schemas, storage-aggregation) | Gap | upstream go-carbon feature; not evidenced |
