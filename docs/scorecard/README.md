@@ -96,10 +96,10 @@ upstream surface.
 The `weight` column is present so a later phase can move to non-equal weights
 (e.g. weight by production traffic share) without changing the script's shape.
 
-## Baseline (2026-12-17)
+## Current snapshot (2026-12-18)
 
 **VDC = 0.0%** — 0 proven of 46 in-scope capabilities (28 tested, 3 partial,
-15 gap; 11 out-of-scope excluded).
+15 gap; 12 out-of-scope excluded).
 
 Parity diagnostic: **60.9%** of in-scope capabilities are Proven or parity-tested
 (28 of 46) — the drop-in progress that stays invisible while the Lean-refinement

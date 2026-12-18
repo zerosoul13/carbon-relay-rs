@@ -3,6 +3,14 @@
 Repo baseline: `carbon-relay-rs` 0.1.2 at `5033086` (`origin/main`).
 Status: plan only. Execution starts on the operator's explicit go.
 
+> **Reviewed 2026-12-18 (BRO-22): not adopted.** Relay-direct ClickHouse
+> writes are excluded; the stack path keeps `ingest` (go-carbon-rs) as the
+> ClickHouse writer. See
+> [ADR 0006](../adr/0006-relay-delegates-clickhouse-writes-to-ingest.md). PR-03's
+> OpenMetrics listener was superseded by the native Prometheus endpoint (PR #45,
+> `prometheus_addr`). This plan remains a design input if relay-direct storage is
+> revisited.
+
 ## Goal and smallest change
 
 Add a ClickHouse-backed storage path to the existing Rust relay so storage
