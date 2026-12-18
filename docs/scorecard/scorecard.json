@@ -21,16 +21,16 @@
   },
   "counts": {
     "proven": 0,
-    "tested": 29,
+    "tested": 30,
     "partial": 3,
-    "gap": 13,
+    "gap": 12,
     "out_of_scope": 13
   },
   "in_scope_count": 45,
   "out_of_scope_count": 13,
   "proven_count": 0,
   "vdc": 0.0,
-  "tested_coverage_diagnostic": 0.6444444444444445,
+  "tested_coverage_diagnostic": 0.6666666666666666,
   "per_component": {
     "relay": {
       "in_scope": 24,
@@ -43,9 +43,9 @@
     "cache": {
       "in_scope": 15,
       "proven": 0,
-      "tested": 8,
+      "tested": 9,
       "partial": 0,
-      "gap": 7,
+      "gap": 6,
       "out_of_scope": 2
     },
     "api": {
@@ -639,12 +639,12 @@
       "capability": "storage-aggregation.conf rollups",
       "scope": "in",
       "weight": 1.0,
-      "implemented": "no",
-      "parity_tested": "no",
+      "implemented": "yes",
+      "parity_tested": "yes",
       "lean_proven": "no",
-      "readme_visible": "no",
-      "evidence": "upstream go-carbon feature; not evidenced in go-carbon-rs",
-      "status": "gap"
+      "readme_visible": "yes",
+      "evidence": "parity: storage_aggregation_rollups (go-carbon-rs parity report, 10/10 in-contract); materialized ClickHouse <table>_rollups; contract DROP-STO-03 v0.2.0; [evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020)",
+      "status": "tested"
     },
     {
       "id": "cache.storage.whisper",

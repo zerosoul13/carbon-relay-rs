@@ -75,8 +75,9 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
 **Baseline (2026-12-18): 0.0%** — 0 proven of 45 in-scope capabilities across the
-relay, cache and API replacements (29 tested, 3 partial, 13 gap; 13 out-of-scope
-excluded). A capability counts only when it is implemented, parity-tested,
+relay, cache and API replacements (30 tested, 3 partial, 12 gap; 13 out-of-scope
+excluded). BRO-30 moved `cache.storage.aggregation` from Gap to **Tested
+(proof pending)** with the [go-carbon-rs evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020). A capability counts only when it is implemented, parity-tested,
 Lean-proven and visible on this matrix; nothing clears the Lean-proof gate yet.
 
 See [docs/scorecard/scorecard.md](docs/scorecard/scorecard.md) for the full
