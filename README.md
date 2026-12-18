@@ -75,7 +75,7 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
 **Current (2026-12-18): 2.2%** — 1 proven of 46 in-scope capabilities across the
-relay, cache and API replacements (28 tested, 5 partial, 12 gap; 13 out-of-scope
+relay, cache and API replacements (29 tested, 4 partial, 12 gap; 13 out-of-scope
 excluded). BRO-47 added `cache.config.write-strategy-rejection` as **Proven
 drop-in** with the `go-carbon-rs` `DROP-CFG-02` implementation-refinement proof
 (`refines_DROP_CFG_02`, tied to Rust source hashes in
@@ -83,7 +83,10 @@ drop-in** with the `go-carbon-rs` `DROP-CFG-02` implementation-refinement proof
 conformance. BRO-30 moved `cache.storage.aggregation` from Gap to **Tested
 (proof pending)** with the [go-carbon-rs evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020).
 BRO-48 downgraded `api.render` and `cache.ingest.plaintext` to **Partial** after
-adversarial divergences tracked in BRO-49/BRO-51.
+adversarial divergences tracked in BRO-49/BRO-51; BRO-49 aligned the render
+grid, empty-window, and summarize-span behavior with both pinned oracles under
+contract v0.3.0, returning `api.render` to **Tested (proof pending)** while
+BRO-51 keeps `cache.ingest.plaintext` **Partial**.
 
 See [docs/scorecard/scorecard.md](docs/scorecard/scorecard.md) for the full
 scorecard, definition and movement rules. Regenerate with
