@@ -6,7 +6,7 @@ One number the team follows for the Graphite modernization: the weighted share o
 
 **0** proven of **45** in-scope capabilities (13 out-of-scope capabilities excluded).
 
-Parity diagnostic: **64.4%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
+Parity diagnostic: **66.7%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
 Baseline date: **2026-12-18**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
@@ -21,9 +21,9 @@ Pinned oracle versions:
 | Status | Count | Definition |
 | --- | --- | --- |
 | Proven drop-in | 0 | implemented + parity-tested + Lean-proven + README-visible |
-| Tested (proof pending) | 29 | implemented + parity-tested + README-visible; Lean proof pending |
+| Tested (proof pending) | 30 | implemented + parity-tested + README-visible; Lean proof pending |
 | Partial | 3 | implemented but missing parity evidence and/or README visibility |
-| Gap | 13 | in-scope but not implemented |
+| Gap | 12 | in-scope but not implemented |
 | Out of scope | 13 | deliberate non-goal (weight 0, excluded) |
 
 ## By component
@@ -31,7 +31,7 @@ Pinned oracle versions:
 | Component | In scope | Proven | Tested | Partial | Gap | Out of scope |
 | --- | --- | --- | --- | --- | --- | --- |
 | relay | 24 | 0 | 19 | 3 | 2 | 10 |
-| cache | 15 | 0 | 8 | 0 | 7 | 2 |
+| cache | 15 | 0 | 9 | 0 | 6 | 2 |
 | api | 6 | 0 | 2 | 0 | 4 | 1 |
 
 ## Movement rules
@@ -90,7 +90,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `cache.ingest.tags` | cache | Ingestion | Tag normalization and ordering | Tested (proof pending) | parity: tags_normalization |
 | `cache.ingest.invalid-retention` | cache | Ingestion | Invalid input and retention drops produce no stored points | Tested (proof pending) | parity: invalid_inputs_and_retention_drops |
 | `cache.storage.schemas` | cache | Storage | storage-schemas.conf retention policy | Tested (proof pending) | parity: retention scenarios; golden-signal storage |
-| `cache.storage.aggregation` | cache | Storage | storage-aggregation.conf rollups | Gap | upstream go-carbon feature; not evidenced in go-carbon-rs |
+| `cache.storage.aggregation` | cache | Storage | storage-aggregation.conf rollups | Tested (proof pending) | parity: storage_aggregation_rollups (go-carbon-rs parity report, 10/10 in-contract); materialized ClickHouse <table>_rollups; contract DROP-STO-03 v0.2.0; [evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020) |
 | `cache.storage.whisper` | cache | Storage | Whisper on-disk storage | Out of scope | deliberate: ClickHouse ReplacingMergeTree replaces Whisper |
 | `cache.input.stream` | cache | Input | Compact binary stream input (autodetect, optional zstd) | Gap | upstream go-carbon feature; not in go-carbon-rs ingestion slice |
 | `cache.input.http` | cache | Input | HTTP input | Gap | upstream go-carbon feature; not evidenced |
