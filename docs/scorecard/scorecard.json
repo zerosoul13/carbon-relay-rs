@@ -21,16 +21,16 @@
   },
   "counts": {
     "proven": 0,
-    "tested": 29,
+    "tested": 30,
     "partial": 3,
-    "gap": 14,
+    "gap": 13,
     "out_of_scope": 12
   },
   "in_scope_count": 46,
   "out_of_scope_count": 12,
   "proven_count": 0,
   "vdc": 0.0,
-  "tested_coverage_diagnostic": 0.6304347826086957,
+  "tested_coverage_diagnostic": 0.6521739130434783,
   "per_component": {
     "relay": {
       "in_scope": 24,
@@ -51,9 +51,9 @@
     "api": {
       "in_scope": 6,
       "proven": 0,
-      "tested": 2,
+      "tested": 3,
       "partial": 0,
-      "gap": 4,
+      "gap": 3,
       "out_of_scope": 1
     }
   },
@@ -835,12 +835,12 @@
       "capability": "Graphite-web function library",
       "scope": "in",
       "weight": 1.0,
-      "implemented": "no",
-      "parity_tested": "no",
+      "implemented": "yes",
+      "parity_tested": "yes",
       "lean_proven": "no",
-      "readme_visible": "no",
-      "evidence": "upstream function library; not evidenced",
-      "status": "gap"
+      "readme_visible": "yes",
+      "evidence": "graphite-api-rs README + docs/functions.md; 121-case graphite-web 1.1.10 oracle fixture (fixtures/oracle/functions.json) + crates/api/tests/oracle_function_parity.rs",
+      "status": "tested"
     },
     {
       "id": "api.finders",

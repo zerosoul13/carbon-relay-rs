@@ -6,7 +6,7 @@ One number the team follows for the Graphite modernization: the weighted share o
 
 **0** proven of **46** in-scope capabilities (12 out-of-scope capabilities excluded).
 
-Parity diagnostic: **63.0%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
+Parity diagnostic: **65.2%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
 Baseline date: **2026-12-18**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
@@ -21,9 +21,9 @@ Pinned oracle versions:
 | Status | Count | Definition |
 | --- | --- | --- |
 | Proven drop-in | 0 | implemented + parity-tested + Lean-proven + README-visible |
-| Tested (proof pending) | 29 | implemented + parity-tested + README-visible; Lean proof pending |
+| Tested (proof pending) | 30 | implemented + parity-tested + README-visible; Lean proof pending |
 | Partial | 3 | implemented but missing parity evidence and/or README visibility |
-| Gap | 14 | in-scope but not implemented |
+| Gap | 13 | in-scope but not implemented |
 | Out of scope | 12 | deliberate non-goal (weight 0, excluded) |
 
 ## By component
@@ -32,7 +32,7 @@ Pinned oracle versions:
 | --- | --- | --- | --- | --- | --- | --- |
 | relay | 24 | 0 | 19 | 3 | 2 | 10 |
 | cache | 16 | 0 | 8 | 0 | 8 | 1 |
-| api | 6 | 0 | 2 | 0 | 4 | 1 |
+| api | 6 | 0 | 3 | 0 | 3 | 1 |
 
 ## Movement rules
 
@@ -104,7 +104,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `api.tags` | api | Render | Tagged series rendering | Tested (proof pending) | golden-signal tags (16/16, graphite-rs-stack) |
 | `api.metrics-find` | api | Render | /metrics/find | Gap | graphite-api upstream endpoint; not evidenced in this checkout |
 | `api.metrics-expand` | api | Render | /metrics/expand | Gap | graphite-api upstream endpoint; not evidenced in this checkout |
-| `api.functions` | api | Render | Graphite-web function library | Gap | upstream function library; not evidenced |
+| `api.functions` | api | Render | Graphite-web function library | Tested (proof pending) | graphite-api-rs README + docs/functions.md; 121-case graphite-web 1.1.10 oracle fixture (fixtures/oracle/functions.json) + crates/api/tests/oracle_function_parity.rs |
 | `api.finders` | api | Storage | Finders (Whisper/Carbonlink) | Gap | upstream finders; not evidenced |
 | `api.dashboard-events` | api | Render | /dashboard/* and /events/* endpoints | Out of scope | no-ops in graphite-api; excluded |
 
