@@ -39,13 +39,36 @@ The image takes an upstream `carbon-relay-ng.ini`: `carbon-relay /etc/carbon-rel
 ## Monitoring
 
 Set `prometheus_addr = "0.0.0.0:9110"` in the relay config to serve native Prometheus
-metrics at `GET /metrics` and a liveness check at `GET /health`. The address is optional;
-leaving it empty keeps the previous behaviour. Metric names, labels and buckets follow the
-shared [metrics contract](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/metrics-contract.md).
+metrics at `GET /metrics`, a liveness check at `GET /health` (`/healthz` is an alias), and
+a readiness probe at `GET /readyz`. The address is optional; leaving it empty keeps the
+previous behaviour. Metric names, labels and buckets follow the shared
+[metrics contract](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/metrics-contract.md).
 
 ```sh
 curl -s http://127.0.0.1:9110/metrics
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9110/health
+curl -s -w ' HTTP%{http_code}\n' http://127.0.0.1:9110/readyz
 ```
+
+### Liveness (`/health`) vs readiness (`/readyz`)
+
+- **`GET /health` and `/healthz` are liveness only.** They return `200 ok` while the
+  process is serving, even when every destination is down. Use them for restart
+  decisions, not to detect delivery outages.
+- **`GET /readyz` is readiness.** It returns `200 ok` only when every configured TCP
+  destination currently has an open connection
+  (`carbon_relay_destination_connected == 1`). If any destination is disconnected —
+  initial dial pending or failed (a `connect` error), a write or flush failure, or a peer
+  close — it returns `503 Service Unavailable` with a body listing each failing
+  destination and reason (`not ready: <destination>: destination disconnected`). It
+  returns `200` again once a reconnect succeeds.
+- **Spool does not mask an outage.** Points accepted while a destination is down are
+  spooled and replayed after reconnect, but `/readyz` stays `503` until the connection is
+  back. Spool depth is reported by `carbon_relay_spool_live_depth`; `/readyz` does not
+  apply a spool threshold and does not inspect GrafanaNet routes yet. A relay with no
+  TCP destinations reports ready while the process serves.
+- Compose healthchecks and the stack readiness gate should probe `/readyz` with a
+  `start_period` long enough for the first dial, so startup does not flap.
 
 The endpoint reports received, accepted, rejected, unroutable and delivered points,
 per-destination drops and errors, destination queue/connection state, spool intake depth,
@@ -129,7 +152,7 @@ proof, so no row is **Proven drop-in**.
 | Instrumentation: Counters reported to Graphite under upstream names | Yes | Implemented | Parity test [`instrumentation`](crates/parity/tests/instrumentation.rs) | **Tested (proof pending)** |
 | Instrumentation: Timers, histograms, meters and other gauges | Yes | Implemented | Parity test [`instrumentation::metric_series_names_match`](crates/parity/tests/instrumentation.rs) compares the full series-name set; timer/histogram statistic values are Rust-native and not value-compared (Go EWMA/reservoir differs), and the overflow-flush timer stays at zero | **Tested (proof pending)** |
 | Instrumentation: Go runtime GC and graphite reporter-internal series | Yes | Not reported | No Go runtime; `process.*` and `/proc`-mapped `memory.*` series are reported instead (`instrumentation::runtime_series_match`); excluded by [contract §2](docs/contract/drop-in.md#2-exclusions) | **Out of scope** |
-| Observability: Native Prometheus `/metrics` endpoint | No | Implemented when `prometheus_addr` is set | Additive — not oracle parity; shared metrics contract; test [`metrics_endpoint_reports_pipeline_counters`](crates/relay/tests/prometheus.rs) | **Tested (proof pending)** |
+| Observability: Native Prometheus `/metrics`, `/health` and `/readyz` endpoints | No | Implemented when `prometheus_addr` is set | Additive — not oracle parity; shared metrics contract; tests [`metrics_endpoint_reports_pipeline_counters`](crates/relay/tests/prometheus.rs), [`readyz_fails_while_destination_is_down_and_recovers_on_reconnect`](crates/relay/tests/readiness.rs) | **Tested (proof pending)** |
 | Interfaces: Telnet admin interface and HTTP UI | Yes | Not provided | [ADR 0001](docs/adr/0001-drop-in-replacement-proven-against-the-oracle.md), [contract §2](docs/contract/drop-in.md#2-exclusions) | **Out of scope** |
 | Interfaces: Bad-metric retention and inspection | Yes | Not stored (`bad_metrics_max_age` ignored) | Open gap tracked in [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40); witness [`witness_pid_file_and_admin_http_are_missing_in_rust`](crates/parity/tests/drop_in_contract.rs) | **Gap** |
 | CLI: Config path argument and `version` subcommand | Yes | Implemented | Not separately parity-gated; tracked in [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40) | **Partial** |

@@ -1,4 +1,4 @@
-//! Native Prometheus metrics and the `/metrics` HTTP endpoint.
+//! Native Prometheus metrics and the `/metrics`, `/health` and `/readyz` HTTP endpoints.
 //!
 //! The Graphite counters in [`crate::stats`] mirror upstream carbon-relay-ng. This module is
 //! additive: it exposes the shared Prometheus contract used by the Graphite stack without
@@ -44,7 +44,7 @@ impl Gauge {
         }
     }
 
-    fn value(&self) -> f64 {
+    pub fn get(&self) -> f64 {
         match &*self.0 {
             GaugeInner::Value(current) => current.load(Ordering::Relaxed) as f64,
             GaugeInner::Callback(callback) => callback(),
@@ -236,7 +236,7 @@ impl Registry {
                 }
                 Family::Gauge { series, .. } => {
                     for (labels, gauge) in series {
-                        write_sample(&mut out, name, labels, None, gauge.value());
+                        write_sample(&mut out, name, labels, None, gauge.get());
                     }
                 }
                 Family::Histogram { series, .. } => {
@@ -319,6 +319,43 @@ fn write_sample(
 
 static REGISTRY: LazyLock<Mutex<Registry>> = LazyLock::new(|| Mutex::new(Registry::default()));
 
+/// A named readiness condition evaluated by `GET /readyz`.
+///
+/// Returning `Err` makes the relay report HTTP 503; the reason is included in the
+/// response body so operators and the stack readiness gate can see what is failing.
+type ReadinessCheck = Box<dyn Fn() -> Result<(), String> + Send + Sync>;
+
+static READINESS: LazyLock<Mutex<Vec<(String, ReadinessCheck)>>> =
+    LazyLock::new(|| Mutex::new(Vec::new()));
+
+/// Registers (or replaces) a named readiness check.
+pub fn readiness_check(
+    name: String,
+    check: impl Fn() -> Result<(), String> + Send + Sync + 'static,
+) {
+    let mut checks = READINESS.lock().unwrap_or_else(PoisonError::into_inner);
+    checks.retain(|(existing, _)| existing != &name);
+    checks.push((name, Box::new(check)));
+}
+
+/// Evaluates every registered readiness check, reporting all failures at once.
+fn evaluate_readiness(checks: &[(String, ReadinessCheck)]) -> Result<(), String> {
+    let failures: Vec<String> = checks
+        .iter()
+        .filter_map(|(name, check)| check().err().map(|reason| format!("{name}: {reason}")))
+        .collect();
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("not ready: {}", failures.join("; ")))
+    }
+}
+
+fn readiness() -> Result<(), String> {
+    let checks = READINESS.lock().unwrap_or_else(PoisonError::into_inner);
+    evaluate_readiness(&checks)
+}
+
 pub fn counter(name: &'static str, help: &'static str, labels: &[(&'static str, &str)]) -> Counter {
     REGISTRY
         .lock()
@@ -385,7 +422,7 @@ pub fn init_process_metrics() {
     );
 }
 
-/// Starts a small HTTP server exposing `/metrics` and `/health`.
+/// Starts a small HTTP server exposing `/metrics`, `/health` and `/readyz`.
 pub fn serve(addr: &str) -> std::io::Result<()> {
     let listener = TcpListener::bind(addr)?;
     thread::spawn(move || {
@@ -437,7 +474,16 @@ fn handle(mut stream: TcpStream) -> std::io::Result<()> {
         ("GET" | "HEAD", "/health" | "/healthz") => {
             ("200", "OK", "text/plain; charset=utf-8", "ok\n".into())
         }
-        (_, "/metrics" | "/health" | "/healthz") => (
+        ("GET" | "HEAD", "/readyz") => match readiness() {
+            Ok(()) => ("200", "OK", "text/plain; charset=utf-8", "ok\n".into()),
+            Err(reason) => (
+                "503",
+                "Service Unavailable",
+                "text/plain; charset=utf-8",
+                format!("{reason}\n"),
+            ),
+        },
+        (_, "/metrics" | "/health" | "/healthz" | "/readyz") => (
             "405",
             "Method Not Allowed",
             "text/plain; charset=utf-8",
@@ -507,5 +553,28 @@ mod tests {
         assert!(registry.render().contains("test_depth 7\n"));
         gauge.set(0);
         assert!(registry.render().contains("test_depth 7\n"));
+    }
+
+    #[test]
+    fn readiness_reports_all_failing_checks() {
+        let checks: Vec<(String, ReadinessCheck)> = vec![
+            ("destination a".into(), Box::new(|| Ok(()))),
+            (
+                "destination b".into(),
+                Box::new(|| Err("destination disconnected".into())),
+            ),
+            (
+                "destination c".into(),
+                Box::new(|| Err("spool stalled".into())),
+            ),
+        ];
+        assert_eq!(
+            evaluate_readiness(&checks),
+            Err(
+                "not ready: destination b: destination disconnected; destination c: spool stalled"
+                    .into()
+            )
+        );
+        assert_eq!(evaluate_readiness(&checks[..1]), Ok(()));
     }
 }

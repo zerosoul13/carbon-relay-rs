@@ -159,6 +159,17 @@ impl Destination {
             &[("destination", &key)],
         );
         connected.set(0);
+        // `/readyz` policy: every configured TCP destination must hold an open connection.
+        // Connect failures, write/flush failures and peer closes all leave this gauge at 0
+        // until a reconnect succeeds.
+        let connected_for_readiness = connected.clone();
+        prom::readiness_check(key.clone(), move || {
+            if connected_for_readiness.get() >= 1.0 {
+                Ok(())
+            } else {
+                Err("destination disconnected".into())
+            }
+        });
         let flush_duration = prom::histogram(
             "carbon_relay_destination_flush_duration_seconds",
             "Time spent flushing a destination connection.",
