@@ -41,6 +41,10 @@ one of them is not covered and must be listed in the cutover plan:
   two process-memory gauges (`virtual_memory`, `memory_allocated`).
 - Aggregation, rewriters, blocklists, AMQP, and Kafka, Pub/Sub and CloudWatch
   Routes. Configurations using them stop at startup with a named error.
+- Relay-direct ClickHouse storage sinks (`type = "clickhouse"` routes). The
+  stack path is relay → ingest → ClickHouse: `ingest` (go-carbon-rs) owns the
+  ClickHouse writer, schema, batching, retention and deduplication
+  ([ADR 0006](adr/0006-relay-delegates-clickhouse-writes-to-ingest.md)).
 - Go on-disk spool format compatibility (`nsqd.DiskQueue`). The Rust relay uses
   its own segment format, so the Go spool must be drained before cutover. The
   Rust relay refuses to start when it finds an undrained Go spool.

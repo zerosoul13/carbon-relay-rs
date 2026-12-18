@@ -4,11 +4,11 @@ One number the team follows for the Graphite modernization: the weighted share o
 
 ## Score — 0.0%
 
-**0** proven of **46** in-scope capabilities (11 out-of-scope capabilities excluded).
+**0** proven of **46** in-scope capabilities (12 out-of-scope capabilities excluded).
 
 Parity diagnostic: **60.9%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that stays invisible while the Lean-refinement gate holds the headline at 0%). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
-Baseline date: **2026-12-17**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
+Baseline date: **2026-12-18**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
 Pinned oracle versions:
 
@@ -24,13 +24,13 @@ Pinned oracle versions:
 | Tested (proof pending) | 28 | implemented + parity-tested + README-visible; Lean proof pending |
 | Partial | 3 | implemented but missing parity evidence and/or README visibility |
 | Gap | 15 | in-scope but not implemented |
-| Out of scope | 11 | deliberate non-goal (weight 0, excluded) |
+| Out of scope | 12 | deliberate non-goal (weight 0, excluded) |
 
 ## By component
 
 | Component | In scope | Proven | Tested | Partial | Gap | Out of scope |
 | --- | --- | --- | --- | --- | --- | --- |
-| relay | 24 | 0 | 18 | 3 | 3 | 9 |
+| relay | 24 | 0 | 18 | 3 | 3 | 10 |
 | cache | 16 | 0 | 8 | 0 | 8 | 1 |
 | api | 6 | 0 | 2 | 0 | 4 | 1 |
 
@@ -73,6 +73,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `relay.instrumentation.counters` | relay | Instrumentation | Counters reported to Graphite under upstream names | Tested (proof pending) | parity: instrumentation |
 | `relay.instrumentation.timers-histograms` | relay | Instrumentation | Timers, histograms, meters and other gauges | Gap | only two memory gauges reported; gap |
 | `relay.observability.prometheus` | relay | Observability | Native Prometheus /metrics endpoint | Out of scope | additive extension; not part of the drop-in claim |
+| `relay.storage.clickhouse-sink` | relay | Storage | Relay-direct ClickHouse storage sink | Out of scope | not adopted (ADR 0006): ingest (go-carbon-rs) owns ClickHouse writes |
 | `relay.interfaces.admin-http` | relay | Interfaces | Telnet admin interface and HTTP UI | Out of scope | not provided (ADR 0001) |
 | `relay.interfaces.bad-metric-store` | relay | Interfaces | Bad-metric retention and inspection | Gap | not stored; bad_metrics_max_age ignored |
 | `relay.cli.config-version` | relay | CLI | Config path argument and version subcommand | Partial | supported; not separately parity-gated |

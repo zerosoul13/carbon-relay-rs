@@ -7,6 +7,10 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ### Added
 
+- ClickHouse sink decision: ADR 0006 keeps the relay out of the ClickHouse
+  write path (relay → ingest → ClickHouse) and marks relay-direct ClickHouse
+  storage as a deliberate exclusion; the PR #42 migration plan is retained as
+  design input only.
 - Native Prometheus `/metrics` endpoint (with `/health`) enabled by the optional
   `prometheus_addr` setting. Covers accepted/rejected/unroutable points, destination
   delivery, drops, errors, queue and spool depth, connection state, flush latency,
