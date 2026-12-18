@@ -633,14 +633,15 @@ mod tests {
 
     #[test]
     fn empty_histogram_reports_zero_statistics() {
-        histogram("dest=x.unit=B.what=FlushSize.type=ticker".into());
+        histogram("dest=empty_unit_test.unit=B.what=FlushSize.type=ticker".into());
         let report = report("c", 1);
-        let mean = report
+        // The registry is process-wide and other tests register live destinations.
+        let name = "service_is_carbon-relay-ng.instance_is_c.mtype_is_gauge.\
+                    dest_is_empty_unit_test.unit_is_B.what_is_FlushSize.type_is_ticker.stat_is_mean";
+        let line = report
             .lines()
-            .map(|l| l.split(' ').next().unwrap_or_default())
-            .find(|name| name.ends_with(".stat_is_mean") && name.contains("FlushSize"))
+            .find(|line| line.starts_with(&format!("{name} ")))
             .unwrap();
-        let line = report.lines().find(|l| l.starts_with(mean)).unwrap();
         assert!(line.ends_with("0.00 1"), "{line}");
     }
 }
