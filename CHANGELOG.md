@@ -5,6 +5,13 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ## [Unreleased]
 
+### Changed
+
+- VDC scorecard (BRO-49): `api.render` returns from **Partial** to **Tested
+  (proof pending)** after the render grid/empty-window/summarize alignment
+  against both pinned oracles (`docs/scorecard/capabilities.json` regenerated;
+  29 tested, 4 partial, 12 gap, 13 out-of-scope; VDC 2.2%).
+
 ### Added
 
 - Internal instrumentation parity: counters, gauges, timers and histograms for

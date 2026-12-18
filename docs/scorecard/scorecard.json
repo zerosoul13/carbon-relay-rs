@@ -21,8 +21,8 @@
   },
   "counts": {
     "proven": 1,
-    "tested": 28,
-    "partial": 5,
+    "tested": 29,
+    "partial": 4,
     "gap": 12,
     "out_of_scope": 13
   },
@@ -30,7 +30,7 @@
   "out_of_scope_count": 13,
   "proven_count": 1,
   "vdc": 0.021739130434782608,
-  "tested_coverage_diagnostic": 0.6304347826086957,
+  "tested_coverage_diagnostic": 0.6521739130434783,
   "per_component": {
     "relay": {
       "in_scope": 24,
@@ -51,8 +51,8 @@
     "api": {
       "in_scope": 6,
       "proven": 0,
-      "tested": 1,
-      "partial": 1,
+      "tested": 2,
+      "partial": 0,
       "gap": 4,
       "out_of_scope": 1
     }
@@ -794,11 +794,11 @@
       "scope": "in",
       "weight": 1.0,
       "implemented": "yes",
-      "parity_tested": "no",
+      "parity_tested": "yes",
       "lean_proven": "no",
       "readme_visible": "yes",
-      "evidence": "BRO-48 adversarial corpus: render grid leading-null/empty-window and summarize bucket-span diverge from pinned Graphite-web 1.1.10 / graphite-api 1.1.3; tracked in BRO-49",
-      "status": "partial"
+      "evidence": "BRO-49 aligned render grid (leading nulls, empty-data-window null series, summarize bucket span) with both pinned oracles; golden-signal render (16/16, graphite-rs-stack) and adversarial corpus pass",
+      "status": "tested"
     },
     {
       "id": "api.tags",
