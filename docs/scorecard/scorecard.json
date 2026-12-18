@@ -21,23 +21,23 @@
   },
   "counts": {
     "proven": 0,
-    "tested": 28,
+    "tested": 29,
     "partial": 3,
-    "gap": 15,
+    "gap": 14,
     "out_of_scope": 12
   },
   "in_scope_count": 46,
   "out_of_scope_count": 12,
   "proven_count": 0,
   "vdc": 0.0,
-  "tested_coverage_diagnostic": 0.6086956521739131,
+  "tested_coverage_diagnostic": 0.6304347826086957,
   "per_component": {
     "relay": {
       "in_scope": 24,
       "proven": 0,
-      "tested": 18,
+      "tested": 19,
       "partial": 3,
-      "gap": 3,
+      "gap": 2,
       "out_of_scope": 10
     },
     "cache": {
@@ -373,12 +373,12 @@
       "capability": "Timers, histograms, meters and other gauges",
       "scope": "in",
       "weight": 1.0,
-      "implemented": "no",
-      "parity_tested": "no",
+      "implemented": "yes",
+      "parity_tested": "yes",
       "lean_proven": "no",
       "readme_visible": "yes",
-      "evidence": "only two memory gauges reported; gap",
-      "status": "gap"
+      "evidence": "parity: instrumentation::metric_series_names_match (series names; timer/histogram statistic values not value-compared)",
+      "status": "tested"
     },
     {
       "id": "relay.observability.prometheus",

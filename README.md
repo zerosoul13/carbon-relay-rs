@@ -9,8 +9,9 @@ the pinned Go oracle by parity tests in CI, but the Lean 4 implementation-refine
 proofs required for **Proven drop-in** are planned and not yet written
 (`docs/plan/lean-drop-in-proofs.md`, issue #40), and named gaps remain listed below.
 Not yet run against real Grafana Cloud or production traffic, so shadow your Go relay
-before cutting over. Internal timers, histograms and meters are not reported to
-Graphite yet; native Prometheus metrics are available when `prometheus_addr` is set.
+before cutting over. Timer, histogram and gauge series names match the Go Oracle; the
+Go-runtime GC series are not emitted. Native Prometheus metrics are available when
+`prometheus_addr` is set.
 
 ### Proof status vocabulary
 
@@ -48,8 +49,9 @@ curl -s http://127.0.0.1:9110/metrics
 
 The endpoint reports received, accepted, rejected, unroutable and delivered points,
 per-destination drops and errors, destination queue/connection state, spool intake depth,
-destination flush latency, build information and process memory. The Graphite counters
-continue to match upstream names and values; the Prometheus endpoint is additive.
+destination flush latency, build information and process memory. The Graphite
+counters, timers, histograms and gauges continue to use upstream names; the Prometheus
+endpoint is additive.
 
 ## Benchmark
 
@@ -73,7 +75,7 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
 **Baseline (2026-12-18): 0.0%** — 0 proven of 46 in-scope capabilities across the
-relay, cache and API replacements (28 tested, 3 partial, 15 gap; 12 out-of-scope
+relay, cache and API replacements (29 tested, 3 partial, 14 gap; 12 out-of-scope
 excluded). A capability counts only when it is implemented, parity-tested,
 Lean-proven and visible on this matrix; nothing clears the Lean-proof gate yet.
 
@@ -116,7 +118,8 @@ proof, so no row is **Proven drop-in**.
 | Spool: On-disk spool format and cross-version migration | `nsqd.DiskQueue` format | Own segment format | Deliberately incompatible ([ADR 0002](docs/adr/0002-new-spool-format.md), [contract §2](docs/contract/drop-in.md#2-exclusions)); drain the Go spool before cutover | **Out of scope** |
 | Spool: Burst intake during an outage | 10-slot intake; drops on burst | 10,000-point intake by default; replay never dropped | Deliberate difference ([ADR 0005](docs/adr/0005-spool-intake-does-not-drop-bursts.md), [contract §2](docs/contract/drop-in.md#2-exclusions)) | **Out of scope** |
 | Instrumentation: Counters reported to Graphite under upstream names | Yes | Implemented | Parity test [`instrumentation`](crates/parity/tests/instrumentation.rs) | **Tested (proof pending)** |
-| Instrumentation: Timers, histograms, meters and other gauges | Yes | Not reported yet (two memory gauges only) | Open gap tracked in [#13](https://github.com/zerosoul13/carbon-relay-rs/issues/13); witness [`witness_rust_omits_timers_histograms_and_gauges`](crates/parity/tests/drop_in_contract.rs) | **Gap** |
+| Instrumentation: Timers, histograms, meters and other gauges | Yes | Implemented | Parity test [`instrumentation::metric_series_names_match`](crates/parity/tests/instrumentation.rs) compares the full series-name set; timer/histogram statistic values are Rust-native and not value-compared (Go EWMA/reservoir differs), and the overflow-flush timer stays at zero | **Tested (proof pending)** |
+| Instrumentation: Go runtime GC and graphite reporter-internal series | Yes | Not reported | No Go runtime; `process.*` and `/proc`-mapped `memory.*` series are reported instead (`instrumentation::runtime_series_match`); excluded by [contract §2](docs/contract/drop-in.md#2-exclusions) | **Out of scope** |
 | Observability: Native Prometheus `/metrics` endpoint | No | Implemented when `prometheus_addr` is set | Additive — not oracle parity; shared metrics contract; test [`metrics_endpoint_reports_pipeline_counters`](crates/relay/tests/prometheus.rs) | **Tested (proof pending)** |
 | Interfaces: Telnet admin interface and HTTP UI | Yes | Not provided | [ADR 0001](docs/adr/0001-drop-in-replacement-proven-against-the-oracle.md), [contract §2](docs/contract/drop-in.md#2-exclusions) | **Out of scope** |
 | Interfaces: Bad-metric retention and inspection | Yes | Not stored (`bad_metrics_max_age` ignored) | Open gap tracked in [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40); witness [`witness_pid_file_and_admin_http_are_missing_in_rust`](crates/parity/tests/drop_in_contract.rs) | **Gap** |
@@ -138,8 +141,8 @@ proof, so no row is **Proven drop-in**.
   for the scenarios cited above. Parity tests are evidence, not proof.
 - **Open in-contract gaps:** `log_level`, `pid_file`, `max_procs`, `bad_metrics_max_age`,
   bad-metric retention, read-timeout parity, peer-close/error-accounting parity, CLI
-  config/version parity, GrafanaNet `spool=true` parity, and timers/histograms/gauges
-  (`docs/contract/drop-in.md` §5, `crates/parity/tests/drop_in_contract.rs`, issue #13).
+  config/version parity, and GrafanaNet `spool=true` parity
+  (`docs/contract/drop-in.md` §5, `crates/parity/tests/drop_in_contract.rs`, issue #40).
 - **Status:** no clause is **Proven drop-in**; tested surfaces are **Tested (proof
   pending)** or **Partial**, missing surfaces are **Gap**, and contract exclusions are
   **Out of scope**.
@@ -188,10 +191,13 @@ fixtures; a live Go-spool round trip is not yet in CI.
 3. **No admin or HTTP interfaces.** `admin_addr` and `http_addr` are ignored with
    a warning; telnet admin commands and the HTTP UI are unavailable. Use the
    Graphite counters or the optional native Prometheus endpoint for monitoring.
-4. **Only counters are reported.** Internal timers, histograms, meters, and most
-   gauges are not emitted to Graphite yet; counter names and values match upstream.
-   Native Prometheus histograms and gauges are separate and available when
-   `prometheus_addr` is set.
+4. **Instrumentation is parity-tested by series name.** Counter names and values
+   match upstream; timer, histogram and gauge series names match too. Timer and
+   histogram statistic values are Rust-native (Go EWMA/reservoir differs), and the
+   overflow-flush timer stays at zero. Go-runtime GC and graphite reporter-internal
+   series are not emitted (there is no Go runtime); `process.*` and `/proc`-mapped
+   `memory.*` series are reported instead. Native Prometheus histograms and gauges
+   are separate and available when `prometheus_addr` is set.
 5. **Some settings are accepted but inert.** `log_level`, `pid_file`, `max_procs`,
    and `bad_metrics_max_age` are parsed without effect. CPU pinning via the OS
    still works; `max_procs` does not limit the Rust relay.

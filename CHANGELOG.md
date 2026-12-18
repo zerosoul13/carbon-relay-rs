@@ -7,6 +7,12 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ### Added
 
+- Internal instrumentation parity: counters, gauges, timers and histograms for
+  carbon destinations, the spool and grafanaNet, matching the Oracle's Graphite
+  series names, plus the `process.*` and `/proc`-mapped `memory.*` runtime
+  series under `carbon-relay-ng.stats.<instance>.` (parity in
+  `crates/parity/tests/instrumentation.rs`). Go-runtime GC and graphite
+  reporter-internal series are not emitted.
 - ClickHouse sink decision: ADR 0006 keeps the relay out of the ClickHouse
   write path (relay → ingest → ClickHouse) and marks relay-direct ClickHouse
   storage as a deliberate exclusion; the PR #42 migration plan is retained as
@@ -23,8 +29,7 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 - Versioned drop-in contract (`docs/contract/drop-in.md`) and executable witness
   tests (`crates/parity/tests/drop_in_contract.rs`) for the known gaps: spool
   format refusal, missing pid/admin/HTTP, fail-closed out-of-scope config,
-  omitted timers/histograms/gauges, connection thread scaling and outage burst
-  intake.
+  connection thread scaling and outage burst intake.
 - This changelog.
 
 ### Changed

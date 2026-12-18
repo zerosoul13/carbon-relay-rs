@@ -4,7 +4,7 @@
 use std::io::Write;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, after, bounded, select, unbounded};
 use md5::{Digest, Md5};
@@ -12,7 +12,7 @@ use md5::{Digest, Md5};
 use crate::destination::Line;
 use crate::prom;
 use crate::schemas::Schemas;
-use crate::stats::{self, Counter};
+use crate::stats::{self, Counter, Gauge, Histogram, Timer};
 use crate::validate::{fields, parse_float};
 
 #[derive(Debug, Clone)]
@@ -269,6 +269,38 @@ impl Client {
     }
 }
 
+/// Which trigger caused a flush: a deadline tick or the batch reaching its size limit.
+#[derive(Clone, Copy)]
+enum FlushKind {
+    Ticker,
+    Manual,
+}
+
+/// The per-route flush metrics, registered once and shared by every shard.
+#[derive(Clone)]
+struct FlushMetrics {
+    ticker: Timer,
+    manual: Timer,
+    ticker_size: Histogram,
+    manual_size: Histogram,
+}
+
+impl FlushMetrics {
+    fn timer(&self, kind: FlushKind) -> &Timer {
+        match kind {
+            FlushKind::Ticker => &self.ticker,
+            FlushKind::Manual => &self.manual,
+        }
+    }
+
+    fn size(&self, kind: FlushKind) -> &Histogram {
+        match kind {
+            FlushKind::Ticker => &self.ticker_size,
+            FlushKind::Manual => &self.manual_size,
+        }
+    }
+}
+
 struct Shard {
     client: Client,
     url: String,
@@ -276,6 +308,7 @@ struct Shard {
     stopping: Receiver<()>,
     errors: Counter,
     sent: Counter,
+    flush_metrics: FlushMetrics,
 }
 
 impl Shard {
@@ -292,12 +325,12 @@ impl Shard {
                         Err(error) => eprintln!("grafanaNet: skipping metric: {error}"),
                     }
                     if batch.len() >= self.client.settings.flush_max_points {
-                        self.flush(&mut batch);
+                        self.flush(&mut batch, FlushKind::Manual);
                         deadline = after(wait);
                     }
                 }
                 recv(deadline) -> _ => {
-                    self.flush(&mut batch);
+                    self.flush(&mut batch, FlushKind::Ticker);
                     deadline = after(wait);
                 }
                 recv(self.stopping) -> _ => {
@@ -310,16 +343,18 @@ impl Shard {
                 }
             }
         }
-        self.flush(&mut batch);
+        self.flush(&mut batch, FlushKind::Ticker);
     }
 
     /// Retries until the endpoint accepts the batch. While shutting down it tries once, so
     /// that an unreachable endpoint cannot hold the process.
-    fn flush(&self, batch: &mut Vec<Vec<u8>>) {
+    fn flush(&self, batch: &mut Vec<Vec<u8>>, kind: FlushKind) {
         if batch.is_empty() {
             return;
         }
+        let start = Instant::now();
         let limit = self.client.settings.flush_max_points.max(1);
+        let mut bytes = 0usize;
         for part in batch.chunks(limit) {
             let body = match body(part) {
                 Ok(body) => body,
@@ -328,6 +363,7 @@ impl Shard {
                     continue;
                 }
             };
+            bytes += body.len();
             for attempt in 0.. {
                 let failure =
                     match self
@@ -357,6 +393,8 @@ impl Shard {
             }
         }
         batch.clear();
+        self.flush_metrics.timer(kind).update(start.elapsed());
+        self.flush_metrics.size(kind).update(bytes as i64);
     }
 }
 
@@ -386,6 +424,7 @@ pub struct GrafanaNet {
     capacity: usize,
     blocking: Option<Vec<Sender<()>>>,
     full: Counter,
+    num_buffered: Gauge,
     /// Dropping it tells every thread to finish.
     stop: Mutex<Option<Sender<()>>>,
     threads: Mutex<Vec<JoinHandle<()>>>,
@@ -405,25 +444,31 @@ impl GrafanaNet {
         let counter = |rest: &str| {
             let name = format!("dest={path}.{rest}");
             let prom = match rest {
-                "unit=Metric.direction=out" => prom::counter(
+                "unit=Metric.direction=out" => Some(prom::counter(
                     "carbon_relay_points_sent_total",
                     "Points delivered to a destination.",
                     &[("destination", &path)],
-                ),
-                "unit=Err.type=flush" => prom::counter(
+                )),
+                "unit=Err.type=flush" => Some(prom::counter(
                     "carbon_relay_destination_errors_total",
                     "Delivery errors by destination and kind: connect, write, flush or truncated.",
                     &[("destination", &path), ("kind", "flush")],
-                ),
-                "unit=Metric.action=drop.reason=queue_full" => prom::counter(
+                )),
+                "unit=Metric.action=drop.reason=queue_full" => Some(prom::counter(
                     "carbon_relay_points_dropped_total",
                     "Points dropped before delivery, by destination and reason.",
                     &[("destination", &path), ("reason", "queue_full")],
-                ),
-                _ => return stats::counter(name),
+                )),
+                _ => None,
             };
-            stats::dual_counter(name, prom)
+            match prom {
+                Some(prom) => stats::dual_counter(name, prom),
+                None => stats::counter(name),
+            }
         };
+        let timer = |rest: &str| stats::timer(format!("dest={path}.{rest}"));
+        let histogram = |rest: &str| stats::histogram(format!("dest={path}.{rest}"));
+        let gauge = |rest: &str| stats::gauge(format!("dest={path}.{rest}"));
         let client = Client::new(settings);
         let (stop, stopping) = bounded::<()>(0);
         let schemas = Arc::new(schemas);
@@ -441,6 +486,15 @@ impl GrafanaNet {
         }
 
         let concurrency = client.settings.concurrency.max(1);
+        let capacity = (client.settings.buffer / concurrency).max(1);
+        gauge("unit=Metric.what=bufferSize").set(capacity as i64);
+        let num_buffered = gauge("unit=Metric.what=numBuffered");
+        let flush_metrics = FlushMetrics {
+            ticker: timer("what=durationFlush.type=ticker"),
+            manual: timer("what=durationFlush.type=manual"),
+            ticker_size: histogram("unit=B.what=FlushSize.type=ticker"),
+            manual_size: histogram("unit=B.what=FlushSize.type=manual"),
+        };
         let shards: Vec<Sender<Line>> = (0..concurrency)
             .map(|_| {
                 // Unbounded with a checked length: memory grows with use, not up front.
@@ -452,6 +506,7 @@ impl GrafanaNet {
                     stopping: stopping.clone(),
                     errors: counter("unit=Err.type=flush"),
                     sent: counter("unit=Metric.direction=out"),
+                    flush_metrics: flush_metrics.clone(),
                 };
                 threads.push(thread::spawn(move || shard.run(&inbox)));
                 points
@@ -465,10 +520,11 @@ impl GrafanaNet {
             move || gauge_shards.iter().map(Sender::len).sum::<usize>() as f64,
         );
         Ok(Self {
-            capacity: (client.settings.buffer / concurrency).max(1),
+            capacity,
             blocking: client.settings.blocking.then(Vec::new),
             shards,
             full: counter("unit=Metric.action=drop.reason=queue_full"),
+            num_buffered,
             stop: Mutex::new(Some(stop)),
             threads: Mutex::new(threads),
         })
@@ -485,11 +541,18 @@ impl GrafanaNet {
         let shard = &self.shards[hash as usize % self.shards.len()];
         while shard.len() >= self.capacity {
             if self.blocking.is_none() {
+                self.update_num_buffered();
                 return self.full.inc();
             }
             thread::sleep(Duration::from_millis(1));
         }
         let _ = shard.send(line.clone());
+        self.update_num_buffered();
+    }
+
+    fn update_num_buffered(&self) {
+        let buffered = self.shards.iter().map(|shard| shard.len()).sum::<usize>();
+        self.num_buffered.set(buffered as i64);
     }
 
     /// Sends what is queued and stops. Upstream never returns from this.

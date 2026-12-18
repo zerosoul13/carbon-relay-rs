@@ -98,11 +98,11 @@ The `weight` column is present so a later phase can move to non-equal weights
 
 ## Current snapshot (2026-12-18)
 
-**VDC = 0.0%** — 0 proven of 46 in-scope capabilities (28 tested, 3 partial,
-15 gap; 12 out-of-scope excluded).
+**VDC = 0.0%** — 0 proven of 46 in-scope capabilities (29 tested, 3 partial,
+14 gap; 12 out-of-scope excluded).
 
-Parity diagnostic: **60.9%** of in-scope capabilities are Proven or parity-tested
-(28 of 46) — the drop-in progress that stays invisible while the Lean-refinement
+Parity diagnostic: **63.0%** of in-scope capabilities are Proven or parity-tested
+(29 of 46) — the drop-in progress that stays invisible while the Lean-refinement
 gate holds the headline at 0%. The generated `scorecard.md` surfaces this
 diagnostic beside the headline; `scorecard.json` records it as
 `tested_coverage_diagnostic`.
@@ -110,7 +110,7 @@ diagnostic beside the headline; `scorecard.json` records it as
 The proven slice is empty because no capability has an implementation-linked
 Lean proof yet: the relay has no Lean proofs, and go-carbon-rs's Lean proofs
 check the contract *model* in graphite-rs-stack but explicitly exclude
-implementation refinement. The parity evidence is strong (28 capabilities are
+implementation refinement. The parity evidence is strong (29 capabilities are
 tested), so the binding constraint on the north star is the Lean refinement
 proof, not parity.
 

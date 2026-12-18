@@ -28,7 +28,9 @@ The ingestion and delivery path from ADR 0001:
 - The Spool: outage buffering, disk replay, at-least-once delivery and crash
   recovery.
 - In-scope TOML configuration and `[init] addRoute` commands.
-- Counters reported to Graphite under upstream's names.
+- Counters, gauges, timers and histograms reported to Graphite under
+  upstream's names, plus the process and memory series a Rust process can
+  report under `carbon-relay-ng.stats.<instance>.`.
 
 ## 2. Exclusions
 
@@ -37,8 +39,13 @@ one of them is not covered and must be listed in the cutover plan:
 
 - Telnet admin interface and HTTP UI (`admin_addr`, `http_addr` are ignored with
   a warning).
-- Internal timers, histograms, meters and gauges beyond the counter set and the
-  two process-memory gauges (`virtual_memory`, `memory_allocated`).
+- Go-runtime telemetry a Rust process has no equivalent for: the Go GC and
+  allocator series (`memory.total_bytes_allocated`, `memory.total_gc_cycles`,
+  `memory.gc.*`) and the Go graphite reporter's own internals
+  (`stats.graphite.*`, `stats.generate_message.duration`, `stats.message_size`).
+  The `process.*` series and the two `/proc`-mapped memory gauges
+  (`memory.bytes.obtained_from_sys`, `memory.bytes.allocated_in_heap`) are
+  reported.
 - Aggregation, rewriters, blocklists, AMQP, and Kafka, Pub/Sub and CloudWatch
   Routes. Configurations using them stop at startup with a named error.
 - Relay-direct ClickHouse storage sinks (`type = "clickhouse"` routes). The
@@ -89,7 +96,7 @@ For an in-contract input, configuration and schedule:
 | C6 Spool | In-scope spool behavior is at-least-once, survives outages and kill -9, and refuses undrained Go spool files. The on-disk format is excluded. |
 | C7 Shutdown | Inputs drain and Destinations flush before exit. |
 | C8 Config | In-scope TOML parsing, defaults, variable expansion and init commands match. Inert fields are a known gap below until closed or excluded. |
-| C9 Instrumentation | Counter names and values follow clause 3.4. |
+| C9 Instrumentation | Counter, gauge, timer and histogram series names match the Oracle for in-scope features; counter values follow clause 3.4. |
 
 ## 5. Known gaps and exclusions with executable witnesses
 
@@ -102,7 +109,6 @@ difference has a reproducible witness in
 | `witness_undrained_go_spool_is_refused_by_rust` | Go starts with an undrained Go spool; Rust refuses startup. | Exclusion, ADR 0002 |
 | `witness_pid_file_and_admin_http_are_missing_in_rust` | Go creates `pid_file` and listens on admin/HTTP; Rust does neither. | Exclusion for admin/HTTP; `pid_file` is an open gap |
 | `witness_out_of_scope_config_fails_closed_in_rust` | Go starts with blocklist/rewriter/aggregation/AMQP config; Rust refuses startup. | Exclusion, ADR 0001 |
-| `witness_rust_omits_timers_histograms_and_gauges` | Go reports `mtype_is_count`, FlushSize and duration gauges; Rust reports counters and memory gauges only. | Exclusion for timers/histograms/meters; instrumentation gap for remaining gauges |
 | `witness_connection_thread_scaling_differs` | Go keeps a fixed OS-thread count across inbound connections; Rust adds an OS thread per connection. | Deliberate difference, ADR 0004 |
 | `witness_outage_burst_intake_differs` | During a backend outage burst, Go drops Points at its 10-slot intake; Rust buffers and delivers them. | Deliberate difference, ADR 0005 |
 
