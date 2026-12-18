@@ -28,11 +28,17 @@ const RESERVOIR: usize = 1028;
 // ---- Handles ---------------------------------------------------------------
 
 #[derive(Clone, Default)]
-pub struct Counter(Arc<AtomicU64>);
+pub struct Counter {
+    value: Arc<AtomicU64>,
+    prom: Option<crate::prom::Counter>,
+}
 
 impl Counter {
     pub fn inc(&self) {
-        self.0.fetch_add(1, Ordering::Relaxed);
+        self.value.fetch_add(1, Ordering::Relaxed);
+        if let Some(prom) = &self.prom {
+            prom.inc();
+        }
     }
 }
 
@@ -366,7 +372,7 @@ fn push_stats(out: &mut String, expanded: &str, stats: &Stats, ts: u64, timer: b
 }
 
 /// Reads one `VmSize:`/`VmRSS:` field (in KiB) from `/proc/self/status`, in bytes.
-fn process_bytes(field: &str) -> Option<u64> {
+pub(crate) fn process_bytes(field: &str) -> Option<u64> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
     let line = status.lines().find_map(|l| l.strip_prefix(field))?;
     let kilobytes: u64 = line.split_whitespace().next()?.parse().ok()?;
@@ -466,7 +472,7 @@ fn report(instance: &str, unix_seconds: u64) -> String {
         let rest = name.replace('=', "_is_");
         match metric {
             Metric::Counter(counter) => {
-                let value = counter.0.load(Ordering::Relaxed);
+                let value = counter.value.load(Ordering::Relaxed);
                 out.push_str(&format!(
                     "{prefix}.mtype_is_counter.{rest} {value} {unix_seconds}\n"
                 ));
@@ -525,6 +531,30 @@ pub fn send_reports(address: String, instance: String, interval: Duration) {
             }
         }
     });
+}
+
+/// A counter that is reported to Graphite under its upstream name and to Prometheus
+/// under a native contract name at the same time.
+pub fn dual_counter(name: String, prom: crate::prom::Counter) -> Counter {
+    let mut registry = REGISTRY.lock().unwrap_or_else(PoisonError::into_inner);
+    match registry.entry(name) {
+        std::collections::btree_map::Entry::Vacant(entry) => {
+            let counter = Counter {
+                value: Arc::new(AtomicU64::new(0)),
+                prom: Some(prom),
+            };
+            entry.insert(Metric::Counter(counter.clone()));
+            counter
+        }
+        std::collections::btree_map::Entry::Occupied(entry) => match entry.get() {
+            Metric::Counter(counter) => {
+                let mut counter = counter.clone();
+                counter.prom = Some(prom);
+                counter
+            }
+            _ => panic!("metric registered with a different kind"),
+        },
+    }
 }
 
 #[cfg(test)]

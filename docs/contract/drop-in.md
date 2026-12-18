@@ -3,6 +3,13 @@
 Status: draft, tracked by issue [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40).
 Reference: `carbon-relay-ng` v1.5.22 (`e1c18be`). Subject: `carbon-relay-rs` 0.1.2.
 
+> **Proof-status note (BRO-14, 2026-12-17):** No clause below has a Lean
+> implementation-refinement proof yet. Parity-tested clauses are **Tested (proof
+> pending)**; clauses with named gaps are **Partial** or **Gap**; exclusions are
+> **Out of scope**. No clause is **Proven drop-in**. See the README compatibility
+> matrix for the row-level statuses and `docs/plan/lean-drop-in-proofs.md` for the
+> proof plan.
+
 This contract bounds what "drop-in replacement" means. A claim that the Rust relay
 is a drop-in replacement is true only for the clauses below, subject to the
 exclusions and the trusted computing base in this document.

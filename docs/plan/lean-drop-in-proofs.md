@@ -2,6 +2,16 @@
 
 Tracking issue: [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40)
 
+Per-clause proof status: [`docs/proof-status.md`](../proof-status.md).
+The stack-wide definition of implementation refinement, the model-to-code
+approach and trusted computing base, cost estimates, and the BRO-14 decision
+are in
+[graphite-rs-stack ADR 0002](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/adr/0002-lean-implementation-refinement-proof-bar.md)
+and the
+[Lean implementation-refinement plan](https://github.com/zerosoul13/graphite-rs-stack/blob/main/docs/plan/lean-implementation-refinement.md).
+Until a machine-checked refinement proof exists for a clause, its status stays
+**Tested (proof pending)** or **Partial**, never **Proven drop-in**.
+
 ## Goal
 
 Replace the informal "drop-in replacement" claim with a versioned contract and
@@ -14,7 +24,7 @@ path.
 | Decision | Choice |
 | --- | --- |
 | Scope | In-scope subset from ADR 0001: plaintext/pickle inputs; `sendAllMatch`, `sendFirstMatch`, `consistentHashing`, `consistentHashing-v2`, `grafanaNet`; carbon destinations; spool; matching, validation, config. |
-| Exclusions | Telnet admin and HTTP UI; timers, histograms and meters; unsupported features (aggregation, rewriters, blocklists, AMQP, Kafka/Pub/Sub/CloudWatch); Go on-disk spool format compatibility. |
+| Exclusions | Telnet admin and HTTP UI; Go-runtime GC and graphite reporter-internal series; unsupported features (aggregation, rewriters, blocklists, AMQP, Kafka/Pub/Sub/CloudWatch); Go on-disk spool format compatibility. |
 | Proof target | Lean model plus an implementation link for pure functions; the trusted computing base is written down. |
 | Equivalence | Refinement: same accept/reject decisions and in-contract counters; Rust delivers every Point Go delivers; duplicates and redelivery are allowed only within the documented at-least-once contract. |
 | Gap strategy | Add falsification tests now, close inexpensive in-scope gaps, record deliberate differences as contract exclusions. |
@@ -32,7 +42,9 @@ These are observable differences today, not proof obligations:
    drops replayed Points.
 3. `crates/relay/src/main.rs` warns that `admin_addr` and `http_addr` are not
    provided.
-4. `crates/relay/src/stats.rs` reports counters and two memory gauges only.
+4. `crates/relay/src/stats.rs` reports upstream-named counters, gauges, timers and
+   histograms; timer/histogram statistic values are Rust-native and the overflow-flush
+   timer stays at zero.
 5. `log_level`, `pid_file`, `max_procs` and `bad_metrics_max_age` are parsed but
    ignored in `crates/relay/src/config.rs`.
 6. Aggregation, rewriters, blocklists, AMQP, and Kafka/Pub/Sub/CloudWatch routes

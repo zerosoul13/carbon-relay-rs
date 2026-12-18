@@ -10,6 +10,7 @@ use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, after, bounded, sele
 use md5::{Digest, Md5};
 
 use crate::destination::Line;
+use crate::prom;
 use crate::schemas::Schemas;
 use crate::stats::{self, Counter, Gauge, Histogram, Timer};
 use crate::validate::{fields, parse_float};
@@ -440,7 +441,31 @@ impl GrafanaNet {
             return Err("invalid apiKey: must be a non-empty string".into());
         }
         let path = settings.address.replace(['.', ':'], "_").replace('/', "");
-        let counter = |rest: &str| stats::counter(format!("dest={path}.{rest}"));
+        let counter = |rest: &str| {
+            let name = format!("dest={path}.{rest}");
+            let prom = match rest {
+                "unit=Metric.direction=out" => Some(prom::counter(
+                    "carbon_relay_points_sent_total",
+                    "Points delivered to a destination.",
+                    &[("destination", &path)],
+                )),
+                "unit=Err.type=flush" => Some(prom::counter(
+                    "carbon_relay_destination_errors_total",
+                    "Delivery errors by destination and kind: connect, write, flush or truncated.",
+                    &[("destination", &path), ("kind", "flush")],
+                )),
+                "unit=Metric.action=drop.reason=queue_full" => Some(prom::counter(
+                    "carbon_relay_points_dropped_total",
+                    "Points dropped before delivery, by destination and reason.",
+                    &[("destination", &path), ("reason", "queue_full")],
+                )),
+                _ => None,
+            };
+            match prom {
+                Some(prom) => stats::dual_counter(name, prom),
+                None => stats::counter(name),
+            }
+        };
         let timer = |rest: &str| stats::timer(format!("dest={path}.{rest}"));
         let histogram = |rest: &str| stats::histogram(format!("dest={path}.{rest}"));
         let gauge = |rest: &str| stats::gauge(format!("dest={path}.{rest}"));
@@ -470,7 +495,7 @@ impl GrafanaNet {
             ticker_size: histogram("unit=B.what=FlushSize.type=ticker"),
             manual_size: histogram("unit=B.what=FlushSize.type=manual"),
         };
-        let shards = (0..concurrency)
+        let shards: Vec<Sender<Line>> = (0..concurrency)
             .map(|_| {
                 // Unbounded with a checked length: memory grows with use, not up front.
                 let (points, inbox) = unbounded();
@@ -487,6 +512,13 @@ impl GrafanaNet {
                 points
             })
             .collect();
+        let gauge_shards = shards.clone();
+        prom::gauge_fn(
+            "carbon_relay_destination_queue_depth",
+            "Points waiting in the destination's worker inbox and connection queue.",
+            &[("destination", &path)],
+            move || gauge_shards.iter().map(Sender::len).sum::<usize>() as f64,
+        );
         Ok(Self {
             capacity,
             blocking: client.settings.blocking.then(Vec::new),

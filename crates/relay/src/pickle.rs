@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, Read};
 use std::rc::Rc;
 
+use crate::input::Protocol;
 use crate::table::Table;
 use crate::validate::{fields, parse_float};
 
@@ -376,8 +377,8 @@ pub fn read_frames(mut source: impl BufRead, table: &Table) -> Result<(), String
         };
         for item in items.iter() {
             match line(item) {
-                Some(line) => table.dispatch(&line),
-                None => table.reject(),
+                Some(line) => table.dispatch(Protocol::Pickle, &line),
+                None => table.reject(Protocol::Pickle),
             }
         }
     }

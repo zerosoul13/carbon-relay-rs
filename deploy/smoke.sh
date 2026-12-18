@@ -68,9 +68,37 @@ expect() { # prefix count
   exit 1
 }
 
+metrics_has_line() { # exact line
+  for _ in $(seq 50); do
+    if curl -fsS http://127.0.0.1:9110/metrics 2>/dev/null | grep -qxF -- "$1"; then
+      return 0
+    fi
+    sleep 0.2
+  done
+  echo "FAILED: Prometheus metric line missing: $1"
+  curl -fsS http://127.0.0.1:9110/metrics || true
+  exit 1
+}
+
+metrics_has_re() { # extended regex
+  for _ in $(seq 50); do
+    if curl -fsS http://127.0.0.1:9110/metrics 2>/dev/null | grep -qE -- "$1"; then
+      return 0
+    fi
+    sleep 0.2
+  done
+  echo "FAILED: Prometheus metric missing: $1"
+  curl -fsS http://127.0.0.1:9110/metrics || true
+  exit 1
+}
+
 docker compose up -d --wait
 send steady 2000
 expect steady 2000
+metrics_has_line 'carbon_relay_points_accepted_total{protocol="plaintext"} 2000'
+metrics_has_re '^carbon_relay_points_sent_total\{destination="storage_[^"]+"\} [1-9][0-9]*$'
+metrics_has_re '^carbon_relay_destination_connected\{destination="storage_[^"]+"\} 1$'
+echo "ok: Prometheus /metrics reports the delivered points"
 
 docker compose stop sink-b
 sleep 2
