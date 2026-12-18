@@ -24,10 +24,10 @@
     "tested": 29,
     "partial": 3,
     "gap": 14,
-    "out_of_scope": 11
+    "out_of_scope": 12
   },
   "in_scope_count": 46,
-  "out_of_scope_count": 11,
+  "out_of_scope_count": 12,
   "proven_count": 0,
   "vdc": 0.0,
   "tested_coverage_diagnostic": 0.6304347826086957,
@@ -38,7 +38,7 @@
       "tested": 19,
       "partial": 3,
       "gap": 2,
-      "out_of_scope": 9
+      "out_of_scope": 10
     },
     "cache": {
       "in_scope": 16,
@@ -392,6 +392,20 @@
       "lean_proven": "-",
       "readme_visible": "yes",
       "evidence": "additive extension; not part of the drop-in claim",
+      "status": "out_of_scope"
+    },
+    {
+      "id": "relay.storage.clickhouse-sink",
+      "component": "relay",
+      "area": "Storage",
+      "capability": "Relay-direct ClickHouse storage sink",
+      "scope": "out",
+      "weight": 0.0,
+      "implemented": "-",
+      "parity_tested": "-",
+      "lean_proven": "-",
+      "readme_visible": "yes",
+      "evidence": "not adopted (ADR 0006): ingest (go-carbon-rs) owns ClickHouse writes",
       "status": "out_of_scope"
     },
     {

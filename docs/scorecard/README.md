@@ -99,7 +99,7 @@ The `weight` column is present so a later phase can move to non-equal weights
 ## Current snapshot (2026-12-18)
 
 **VDC = 0.0%** — 0 proven of 46 in-scope capabilities (29 tested, 3 partial,
-14 gap; 11 out-of-scope excluded).
+14 gap; 12 out-of-scope excluded).
 
 Parity diagnostic: **63.0%** of in-scope capabilities are Proven or parity-tested
 (29 of 46) — the drop-in progress that stays invisible while the Lean-refinement

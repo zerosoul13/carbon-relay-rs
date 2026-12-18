@@ -75,7 +75,7 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
 **Baseline (2026-12-18): 0.0%** — 0 proven of 46 in-scope capabilities across the
-relay, cache and API replacements (29 tested, 3 partial, 14 gap; 11 out-of-scope
+relay, cache and API replacements (29 tested, 3 partial, 14 gap; 12 out-of-scope
 excluded). A capability counts only when it is implemented, parity-tested,
 Lean-proven and visible on this matrix; nothing clears the Lean-proof gate yet.
 
@@ -128,6 +128,7 @@ proof, so no row is **Proven drop-in**.
 | Features: Aggregation, rewriters, blocklists | Yes | Refused at startup | Out of scope by design ([ADR 0001](docs/adr/0001-drop-in-replacement-proven-against-the-oracle.md), [contract §2](docs/contract/drop-in.md#2-exclusions)) | **Out of scope** |
 | Features: AMQP input; Kafka, Pub/Sub, CloudWatch routes | Yes | Refused at startup | Out of scope by design ([ADR 0001](docs/adr/0001-drop-in-replacement-proven-against-the-oracle.md), [contract §2](docs/contract/drop-in.md#2-exclusions)) | **Out of scope** |
 | Features: GrafanaNet `spool=true` | Accepted and ignored | Accepted and ignored | Same as upstream; no dedicated parity/test evidence cited; tracked in [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40) | **Partial** |
+| Features: Relay-direct ClickHouse storage sink | No (not upstream) | Not provided | Deliberate exclusion ([ADR 0006](docs/adr/0006-relay-delegates-clickhouse-writes-to-ingest.md), [contract §2](docs/contract/drop-in.md#2-exclusions)); the stack path is relay → ingest (go-carbon-rs) → ClickHouse | **Out of scope** |
 | Runtime: Inbound connection concurrency | Goroutine per connection | OS thread per connection | Deliberate difference ([ADR 0004](docs/adr/0004-threads-and-bounded-channels.md), [contract §2](docs/contract/drop-in.md#2-exclusions)); witness [`witness_connection_thread_scaling_differs`](crates/parity/tests/drop_in_contract.rs) | **Out of scope** |
 | Performance: Steady-load, saturated-throughput and spooled-outage baseline | Reference numbers | Comparison numbers | Measured separately in [`bench/`](bench/README.md) and excluded by [contract §2](docs/contract/drop-in.md#2-exclusions); saturated throughput 2.67x; CPU per line 54% lower steady, 61% lower saturated, 32% lower outage; peak RSS 95% lower steady, 98% lower saturated, 75% lower outage ([benchmark PR #37](https://github.com/zerosoul13/carbon-relay-rs/pull/37)) | **Out of scope** |
 
@@ -213,6 +214,10 @@ fixtures; a live Go-spool round trip is not yet in CI.
 9. **Threading differs.** One OS thread handles each inbound connection, and the
    hand-off from the Table to a Destination is buffered (1,024 Points); see
    `docs/adr/0004-threads-and-bounded-channels.md`.
+10. **Relay does not write ClickHouse.** The stack path is relay → ingest →
+    ClickHouse; schema, batching, retention and deduplication belong to ingest
+    (go-carbon-rs). A relay `type = "clickhouse"` route is not provided
+    (`docs/adr/0006-relay-delegates-clickhouse-writes-to-ingest.md`).
 
 See [CHANGELOG.md](CHANGELOG.md) for feature and fix history.
 
