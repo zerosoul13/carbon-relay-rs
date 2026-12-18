@@ -266,16 +266,23 @@ pub fn destination(text: &str, spool_dir: &Path) -> Result<(Settings, Conditions
             value
                 .parse::<usize>()
                 .ok()
-                .filter(|n| *n > 0 || matches!(option, "connbuf" | "unspoolsleep" | "spoolsleep"))
+                .filter(|n| *n > 0 || option != "reconn")
                 .ok_or_else(|| format!("{option} needs a positive number, got {value:?}"))
         };
+        let matcher_value = || {
+            if value.is_empty() {
+                Err(format!("{option} needs a non-empty value"))
+            } else {
+                Ok(value.to_string())
+            }
+        };
         match option {
-            "prefix" => conditions.prefix = value.into(),
-            "notPrefix" => conditions.not_prefix = value.into(),
-            "sub" => conditions.sub = value.into(),
-            "notSub" => conditions.not_sub = value.into(),
-            "regex" => conditions.regex = value.into(),
-            "notRegex" => conditions.not_regex = value.into(),
+            "prefix" => conditions.prefix = matcher_value()?,
+            "notPrefix" => conditions.not_prefix = matcher_value()?,
+            "sub" => conditions.sub = matcher_value()?,
+            "notSub" => conditions.not_sub = matcher_value()?,
+            "regex" => conditions.regex = matcher_value()?,
+            "notRegex" => conditions.not_regex = matcher_value()?,
             "flush" => settings.flush = Duration::from_millis(number()? as u64),
             "reconn" => settings.reconnect = Duration::from_millis(number()? as u64),
             "connbuf" => settings.connection_buffer = number()?,
@@ -306,7 +313,29 @@ mod tests {
         let (settings, _) = super::destination("a:1 connbuf=0", dir).expect("connbuf");
         assert_eq!(settings.connection_buffer, 0);
         super::destination("a:1 spool=true unspoolsleep=0 spoolsleep=0", dir).expect("sleeps");
-        for option in ["flush=0", "reconn=0", "iobuf=0"] {
+        for option in [
+            "flush=0",
+            "iobuf=0",
+            "spoolbuf=0",
+            "spoolmaxbytesperfile=0",
+            "spoolsyncevery=0",
+            "spoolsyncperiod=0",
+        ] {
+            super::destination(&format!("a:1 {option}"), dir)
+                .unwrap_or_else(|error| panic!("{option}: {error}"));
+        }
+        // Upstream accepts `reconn=0` at parse time and then panics in
+        // `time.NewTicker`; fail fast at parse time instead.
+        assert!(super::destination("a:1 reconn=0", dir).is_err());
+        // Upstream's tokenizer rejects an empty destination matcher value.
+        for option in [
+            "prefix=",
+            "notPrefix=",
+            "sub=",
+            "notSub=",
+            "regex=",
+            "notRegex=",
+        ] {
             assert!(
                 super::destination(&format!("a:1 {option}"), dir).is_err(),
                 "{option}"

@@ -6,7 +6,7 @@ One number the team follows for the Graphite modernization: the weighted share o
 
 **1** proven of **46** in-scope capabilities (13 out-of-scope capabilities excluded).
 
-Parity diagnostic: **67.4%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that is ahead of the Lean-refinement headline). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
+Parity diagnostic: **63.0%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that is ahead of the Lean-refinement headline). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
 Baseline date: **2026-12-18**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
@@ -21,8 +21,8 @@ Pinned oracle versions:
 | Status | Count | Definition |
 | --- | --- | --- |
 | Proven drop-in | 1 | implemented + parity-tested + Lean-proven + README-visible |
-| Tested (proof pending) | 30 | implemented + parity-tested + README-visible; Lean proof pending |
-| Partial | 3 | implemented but missing parity evidence and/or README visibility |
+| Tested (proof pending) | 28 | implemented + parity-tested + README-visible; Lean proof pending |
+| Partial | 5 | implemented but missing parity evidence and/or README visibility |
 | Gap | 12 | in-scope but not implemented |
 | Out of scope | 13 | deliberate non-goal (weight 0, excluded) |
 
@@ -31,8 +31,8 @@ Pinned oracle versions:
 | Component | In scope | Proven | Tested | Partial | Gap | Out of scope |
 | --- | --- | --- | --- | --- | --- | --- |
 | relay | 24 | 0 | 19 | 3 | 2 | 10 |
-| cache | 16 | 1 | 9 | 0 | 6 | 2 |
-| api | 6 | 0 | 2 | 0 | 4 | 1 |
+| cache | 16 | 1 | 8 | 1 | 6 | 2 |
+| api | 6 | 0 | 1 | 1 | 4 | 1 |
 
 ## Movement rules
 
@@ -83,7 +83,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `relay.features.grafananet-spool` | relay | Features | grafanaNet spool=true | Tested (proof pending) | accepted and ignored; same as upstream |
 | `relay.runtime.concurrency` | relay | Runtime | Inbound connection concurrency model | Out of scope | deliberate difference (ADR 0004) |
 | `relay.performance.benchmarks` | relay | Performance | Steady/saturated/outage performance baselines | Out of scope | measured separately in bench/; excluded from the drop-in claim |
-| `cache.ingest.plaintext` | cache | Ingestion | TCP/UDP plaintext ingestion | Tested (proof pending) | parity: tcp_plaintext_values, udp_plaintext (go-carbon-rs parity report) |
+| `cache.ingest.plaintext` | cache | Ingestion | TCP/UDP plaintext ingestion | Partial | BRO-48 adversarial corpus: metric names with empty dot segments normalize differently from the go-carbon v0.19.1 Whisper path oracle (NUL/over-long name drops fixed); tracked in BRO-51; parity tcp_plaintext_values/udp_plaintext still pass |
 | `cache.ingest.pickle` | cache | Ingestion | Pickle protocols 0-5 over the framed listener | Tested (proof pending) | parity: pickle_protocols_0_to_5, pickle_multi_series_and_merges, pickle_strings_and_skips |
 | `cache.ingest.alignment-duplicates` | cache | Ingestion | Epoch alignment and duplicate resolution | Tested (proof pending) | parity: tcp_alignment_and_duplicates |
 | `cache.ingest.future-timestamp` | cache | Ingestion | Future timestamp within retention is stored and aligned | Tested (proof pending) | parity: tcp_future_timestamp |
@@ -101,7 +101,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `cache.config-reload` | cache | Ops | HUP config reload (whisper, storage-schemas, storage-aggregation) | Gap | upstream go-carbon feature; not evidenced |
 | `cache.config.toml` | cache | Config | Classic go-carbon TOML config (deny_unknown_fields, kebab-case keys) | Tested (proof pending) | go-carbon-rs README; golden-signal config.check |
 | `cache.config.write-strategy-rejection` | cache | Config | Unsupported cache write-strategy rejected with required diagnostics (DROP-CFG-02) | Proven drop-in | conformance config-invalid; go-carbon-rs README DROP-CFG-02 Proven drop-in; Lean refines_DROP_CFG_02 in graphite-rs-stack proofs/lean/Refinement/ConfigPolicy.lean with refinement-manifest.json |
-| `api.render` | api | Render | /render HTTP API (graphite-web rendering) | Tested (proof pending) | golden-signal render (16/16, graphite-rs-stack) |
+| `api.render` | api | Render | /render HTTP API (graphite-web rendering) | Partial | BRO-48 adversarial corpus: render grid leading-null/empty-window and summarize bucket-span diverge from pinned Graphite-web 1.1.10 / graphite-api 1.1.3; tracked in BRO-49 |
 | `api.tags` | api | Render | Tagged series rendering | Tested (proof pending) | golden-signal tags (16/16, graphite-rs-stack) |
 | `api.metrics-find` | api | Render | /metrics/find | Gap | graphite-api upstream endpoint; not evidenced in this checkout |
 | `api.metrics-expand` | api | Render | /metrics/expand | Gap | graphite-api upstream endpoint; not evidenced in this checkout |

@@ -1,6 +1,6 @@
 # carbon-relay-rs
 
-> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-17`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
+> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-18`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
 
 A Rust port of the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
@@ -75,15 +75,15 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
 **Current (2026-12-18): 2.2%** — 1 proven of 46 in-scope capabilities across the
-relay, cache and API replacements (30 tested, 3 partial, 12 gap; 13 out-of-scope
+relay, cache and API replacements (28 tested, 5 partial, 12 gap; 13 out-of-scope
 excluded). BRO-47 added `cache.config.write-strategy-rejection` as **Proven
 drop-in** with the `go-carbon-rs` `DROP-CFG-02` implementation-refinement proof
 (`refines_DROP_CFG_02`, tied to Rust source hashes in
 `graphite-rs-stack/proofs/lean/refinement-manifest.json`) and `config-invalid`
 conformance. BRO-30 moved `cache.storage.aggregation` from Gap to **Tested
 (proof pending)** with the [go-carbon-rs evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020).
-A capability counts only when it is implemented, parity-tested, Lean-proven and
-visible on this matrix.
+BRO-48 downgraded `api.render` and `cache.ingest.plaintext` to **Partial** after
+adversarial divergences tracked in BRO-49/BRO-51.
 
 See [docs/scorecard/scorecard.md](docs/scorecard/scorecard.md) for the full
 scorecard, definition and movement rules. Regenerate with
@@ -113,7 +113,7 @@ proof, so no row is **Proven drop-in**.
 | Config: TOML keys are case-insensitive | Yes | Implemented | Parity test [`routing`](crates/parity/tests/routing.rs) | **Tested (proof pending)** |
 | Config: Variable expansion (`$HOST`, `$GRAFANA_NET_*`; unknown variables stay literal) | Yes | Implemented | Unit test [`config::only_known_variables_expand`](crates/relay/src/config.rs); not parity-gated | **Tested (proof pending)** |
 | Config: `[init]` `addRoute` commands for supported route types | Yes | Implemented | Parity tests [`routing`](crates/parity/tests/routing.rs), [`grafananet`](crates/parity/tests/grafananet.rs) | **Tested (proof pending)** |
-| Config: Destination options (`flush`, `reconn`, `connbuf`, `iobuf`, `pickle`, `spool*`, `unspoolsleep`, `spoolsleep`) | Yes | Implemented | Parity gates for flush/reconnect/spool ([`outage`](crates/parity/tests/outage.rs), [`pickle`](crates/parity/tests/pickle.rs)); `spoolsleep` accepted and ignored ([ADR 0005](docs/adr/0005-spool-intake-does-not-drop-bursts.md)) | **Tested (proof pending)** |
+| Config: Destination options (`flush`, `reconn`, `connbuf`, `iobuf`, `pickle`, `spool*`, `unspoolsleep`, `spoolsleep`) | Yes | Implemented | Parity gates for flush/reconnect/spool ([`outage`](crates/parity/tests/outage.rs), [`pickle`](crates/parity/tests/pickle.rs)); `spoolsleep` accepted and ignored ([ADR 0005](docs/adr/0005-spool-intake-does-not-drop-bursts.md)); BRO-48 adversarial corpus confirms startup accept/reject parity, including rejecting empty destination matcher values (`prefix=`) and accepting zero numeric options where upstream does | **Tested (proof pending)** |
 | Config: `admin_addr`, `http_addr` | Yes | Ignored with a warning | Not provided ([ADR 0001](docs/adr/0001-drop-in-replacement-proven-against-the-oracle.md), [contract §2](docs/contract/drop-in.md#2-exclusions)) | **Out of scope** |
 | Config: `log_level`, `pid_file`, `max_procs`, `bad_metrics_max_age` | Yes | Accepted and ignored | Parsed without effect; open gap tracked in [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40) | **Gap** |
 | Destination: Pickle destination encoding | Yes | Implemented | Parity test [`pickle`](crates/parity/tests/pickle.rs) | **Tested (proof pending)** |
