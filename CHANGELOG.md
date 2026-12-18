@@ -28,6 +28,10 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
   `prometheus_addr` setting. Covers accepted/rejected/unroutable points, destination
   delivery, drops, errors, queue and spool depth, connection state, flush latency,
   build info and process memory without changing upstream Graphite counters.
+- Readiness endpoint `GET /readyz` on the `prometheus_addr` listener: returns `503` when
+  any configured TCP destination is disconnected (connect failure, write/flush failure
+  or peer close) and `200` after reconnect; `GET /health` remains liveness-only. Covered
+  by `crates/relay/tests/readiness.rs`.
 - Linked the stack cutover kit from the README proof wall and callouts: config
   compatibility auditor, Go spool drain/replay guide (ADR 0002), shadow/rollback
   runbook and ClickHouse retention/backfill plan (in `graphite-rs-stack`).

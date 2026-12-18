@@ -123,14 +123,6 @@ fn run(path: &str) -> Result<(), String> {
         eprintln!("warning: admin_addr and http_addr are not provided by this relay");
     }
     prom::init_process_metrics();
-    if !config.prometheus_addr.is_empty() {
-        prom::serve(&config.prometheus_addr).map_err(|error| {
-            format!(
-                "cannot listen on {:?} for Prometheus metrics: {error}",
-                config.prometheus_addr
-            )
-        })?;
-    }
     let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(|e| e.to_string())?;
     let routes = config
         .route
@@ -143,6 +135,16 @@ fn run(path: &str) -> Result<(), String> {
         config.validation_level_m20,
         config.validate_order,
     );
+    // Start the HTTP endpoints only after routes exist so `/readyz` never reports ready
+    // before every destination has registered its readiness check.
+    if !config.prometheus_addr.is_empty() {
+        prom::serve(&config.prometheus_addr).map_err(|error| {
+            format!(
+                "cannot listen on {:?} for Prometheus metrics: {error}",
+                config.prometheus_addr
+            )
+        })?;
+    }
     let report = &config.instrumentation;
     if !report.graphite_addr.is_empty() && report.graphite_interval > 0 {
         stats::send_reports(
