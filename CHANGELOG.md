@@ -7,6 +7,9 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ### Changed
 
+- Local test prerequisites are documented in `README.md` (pinned Go oracle build
+  and `PARITY_SUBJECT`), and parity tests now fail with actionable setup messages
+  when the oracle or subject binary is missing (BRO-63).
 - VDC scorecard (BRO-49): `api.render` returns from **Partial** to **Tested
   (proof pending)** after the render grid/empty-window/summarize alignment
   against both pinned oracles (`docs/scorecard/capabilities.json` regenerated;
