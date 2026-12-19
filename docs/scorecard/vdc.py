@@ -240,9 +240,11 @@ def render_markdown(result: dict) -> str:
     lines.append("")
     lines.append(
         "> Note: only capabilities with a Lean implementation-refinement proof linked to "
-        "Rust source hashes count as Proven drop-in. At this snapshot go-carbon-rs has one "
-        "(`DROP-CFG-02` / `cache.config.write-strategy-rejection`); its other Lean proofs "
-        "check the contract model only, and the relay has no Lean proofs."
+        "Rust source hashes count as Proven drop-in. At this snapshot go-carbon-rs has "
+        "`DROP-CFG-02` (`cache.config.write-strategy-rejection`), `DROP-ING-02` and "
+        "`DROP-TIME-02` (`cache.ingest.invalid-retention`) refined in Lean, and graphite-api-rs "
+        "has `DROP-TIME-03` refined (`api.render` remains Tested because its other clauses are "
+        "unproven); the relay has no Lean proofs."
     )
     lines.append("")
     lines.append("## Capability catalog")

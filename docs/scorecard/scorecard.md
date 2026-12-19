@@ -2,13 +2,13 @@
 
 One number the team follows for the Graphite modernization: the weighted share of catalogued, in-scope capabilities that are **Proven drop-in**.
 
-## Score — 2.2%
+## Score — 4.3%
 
-**1** proven of **46** in-scope capabilities (13 out-of-scope capabilities excluded).
+**2** proven of **46** in-scope capabilities (13 out-of-scope capabilities excluded).
 
 Parity diagnostic: **65.2%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that is ahead of the Lean-refinement headline). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
-Baseline date: **2026-12-18**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
+Baseline date: **2026-12-19**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
 Pinned oracle versions:
 
@@ -20,8 +20,8 @@ Pinned oracle versions:
 
 | Status | Count | Definition |
 | --- | --- | --- |
-| Proven drop-in | 1 | implemented + parity-tested + Lean-proven + README-visible |
-| Tested (proof pending) | 29 | implemented + parity-tested + README-visible; Lean proof pending |
+| Proven drop-in | 2 | implemented + parity-tested + Lean-proven + README-visible |
+| Tested (proof pending) | 28 | implemented + parity-tested + README-visible; Lean proof pending |
 | Partial | 4 | implemented but missing parity evidence and/or README visibility |
 | Gap | 12 | in-scope but not implemented |
 | Out of scope | 13 | deliberate non-goal (weight 0, excluded) |
@@ -31,7 +31,7 @@ Pinned oracle versions:
 | Component | In scope | Proven | Tested | Partial | Gap | Out of scope |
 | --- | --- | --- | --- | --- | --- | --- |
 | relay | 24 | 0 | 19 | 3 | 2 | 10 |
-| cache | 16 | 1 | 8 | 1 | 6 | 2 |
+| cache | 16 | 2 | 7 | 1 | 6 | 2 |
 | api | 6 | 0 | 2 | 0 | 4 | 1 |
 
 ## Movement rules
@@ -43,7 +43,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 3. **lean_proven** — a Lean 4 proof linked to the implementation (refinement), not just a model check.
 4. **readme_visible** — the capability appears on the compatibility matrix / README.
 
-> Note: only capabilities with a Lean implementation-refinement proof linked to Rust source hashes count as Proven drop-in. At this snapshot go-carbon-rs has one (`DROP-CFG-02` / `cache.config.write-strategy-rejection`); its other Lean proofs check the contract model only, and the relay has no Lean proofs.
+> Note: only capabilities with a Lean implementation-refinement proof linked to Rust source hashes count as Proven drop-in. At this snapshot go-carbon-rs has `DROP-CFG-02` (`cache.config.write-strategy-rejection`), `DROP-ING-02` and `DROP-TIME-02` (`cache.ingest.invalid-retention`) refined in Lean, and graphite-api-rs has `DROP-TIME-03` refined (`api.render` remains Tested because its other clauses are unproven); the relay has no Lean proofs.
 
 ## Capability catalog
 
@@ -88,7 +88,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `cache.ingest.alignment-duplicates` | cache | Ingestion | Epoch alignment and duplicate resolution | Tested (proof pending) | parity: tcp_alignment_and_duplicates |
 | `cache.ingest.future-timestamp` | cache | Ingestion | Future timestamp within retention is stored and aligned | Tested (proof pending) | parity: tcp_future_timestamp |
 | `cache.ingest.tags` | cache | Ingestion | Tag normalization and ordering | Tested (proof pending) | parity: tags_normalization |
-| `cache.ingest.invalid-retention` | cache | Ingestion | Invalid input and retention drops produce no stored points | Tested (proof pending) | parity: invalid_inputs_and_retention_drops |
+| `cache.ingest.invalid-retention` | cache | Ingestion | Invalid input and retention drops produce no stored points | Proven drop-in | parity: invalid_inputs_and_retention_drops; Lean implementation refinement refines_DROP_ING_02 (TimestampPolicy: malformed/NaN rejection and fractional timestamp truncation) and refines_DROP_TIME_02 (RetentionPolicy: out-of-retention archive drop decision) in graphite-rs-stack proofs/lean/Refinement/ with refinement-manifest.json source hashes |
 | `cache.storage.schemas` | cache | Storage | storage-schemas.conf retention policy | Tested (proof pending) | parity: retention scenarios; golden-signal storage |
 | `cache.storage.aggregation` | cache | Storage | storage-aggregation.conf rollups | Tested (proof pending) | parity: storage_aggregation_rollups (go-carbon-rs parity report, 10/10 in-contract); materialized ClickHouse <table>_rollups; contract DROP-STO-03 v0.2.0; [evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020) |
 | `cache.storage.whisper` | cache | Storage | Whisper on-disk storage | Out of scope | deliberate: ClickHouse ReplacingMergeTree replaces Whisper |

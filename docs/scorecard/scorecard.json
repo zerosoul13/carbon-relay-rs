@@ -1,7 +1,7 @@
 {
   "metric": "VDC",
   "weighting": "equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator",
-  "date": "2026-12-18",
+  "date": "2026-12-19",
   "oracles": {
     "relay": {
       "upstream": "carbon-relay-ng",
@@ -20,16 +20,16 @@
     }
   },
   "counts": {
-    "proven": 1,
-    "tested": 29,
+    "proven": 2,
+    "tested": 28,
     "partial": 4,
     "gap": 12,
     "out_of_scope": 13
   },
   "in_scope_count": 46,
   "out_of_scope_count": 13,
-  "proven_count": 1,
-  "vdc": 0.021739130434782608,
+  "proven_count": 2,
+  "vdc": 0.043478260869565216,
   "tested_coverage_diagnostic": 0.6521739130434783,
   "per_component": {
     "relay": {
@@ -42,8 +42,8 @@
     },
     "cache": {
       "in_scope": 16,
-      "proven": 1,
-      "tested": 8,
+      "proven": 2,
+      "tested": 7,
       "partial": 1,
       "gap": 6,
       "out_of_scope": 2
@@ -613,10 +613,10 @@
       "weight": 1.0,
       "implemented": "yes",
       "parity_tested": "yes",
-      "lean_proven": "no",
+      "lean_proven": "yes",
       "readme_visible": "yes",
-      "evidence": "parity: invalid_inputs_and_retention_drops",
-      "status": "tested"
+      "evidence": "parity: invalid_inputs_and_retention_drops; Lean implementation refinement refines_DROP_ING_02 (TimestampPolicy: malformed/NaN rejection and fractional timestamp truncation) and refines_DROP_TIME_02 (RetentionPolicy: out-of-retention archive drop decision) in graphite-rs-stack proofs/lean/Refinement/ with refinement-manifest.json source hashes",
+      "status": "proven"
     },
     {
       "id": "cache.storage.schemas",

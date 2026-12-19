@@ -97,14 +97,18 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
-**Current (2026-12-18): 2.2%** — 1 proven of 46 in-scope capabilities across the
-relay, cache and API replacements (29 tested, 4 partial, 12 gap; 13 out-of-scope
-excluded). BRO-47 added `cache.config.write-strategy-rejection` as **Proven
-drop-in** with the `go-carbon-rs` `DROP-CFG-02` implementation-refinement proof
+**Current (2026-12-19): 4.3%** — 2 proven of 46 in-scope capabilities across the
+relay, cache and API replacements (28 tested, 4 partial, 12 gap; 13 out-of-scope
+excluded). `cache.config.write-strategy-rejection` is **Proven drop-in** with the
+`go-carbon-rs` `DROP-CFG-02` implementation-refinement proof
 (`refines_DROP_CFG_02`, tied to Rust source hashes in
 `graphite-rs-stack/proofs/lean/refinement-manifest.json`) and `config-invalid`
-conformance. BRO-30 moved `cache.storage.aggregation` from Gap to **Tested
-(proof pending)** with the [go-carbon-rs evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020).
+conformance. BRO-97 adds the `DROP-ING-02` and `DROP-TIME-02` refinements
+(`refines_DROP_ING_02`, `refines_DROP_TIME_02`), which clear
+`cache.ingest.invalid-retention` as the second **Proven drop-in** capability;
+`DROP-TIME-03` (`refines_DROP_TIME_03`) is also proven, while `api.render`
+remains **Tested (proof pending)** because its other clauses are unproven.
+BRO-30 moved `cache.storage.aggregation` from Gap to **Tested (proof pending)** with the [go-carbon-rs evidence](https://github.com/zerosoul13/go-carbon-rs/blob/main/README.md#compatibility-matrix-contract-v020).
 BRO-48 downgraded `api.render` and `cache.ingest.plaintext` to **Partial** after
 adversarial divergences tracked in BRO-49/BRO-51; BRO-49 aligned the render
 grid, empty-window, and summarize-span behavior with both pinned oracles under
