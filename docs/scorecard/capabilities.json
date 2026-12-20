@@ -3,10 +3,11 @@
   "title": "Verified Drop-in Coverage capability catalog",
   "metric": "Verified Drop-in Coverage (VDC) = weighted proven capabilities / catalogued in-scope capabilities",
   "weighting": "equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator",
+  "baseline_date": "2026-12-20",
   "oracles": {
-    "relay": {"upstream": "carbon-relay-ng", "version": "v1.5.22", "pin": "e1c18be"},
-    "cache": {"upstream": "go-carbon", "version": "v0.19.1", "pin": "9a857e8"},
-    "api": {"upstream": "graphite-web (drop-in target) / graphite-api (API subset)", "version": "v1.1.3", "pin": "0886b7a"}
+    "relay": {"upstream": "carbon-relay-ng", "pin_key": "carbon-relay-ng"},
+    "cache": {"upstream": "go-carbon", "pin_key": "go-carbon"},
+    "api": {"upstream": "graphite-web (drop-in target) / graphite-api (API subset)", "pin_key": "graphite-api"}
   },
   "status_gates": {
     "proven": "implemented=yes AND parity_tested=yes AND lean_proven=yes AND readme_visible=yes",
@@ -72,8 +73,8 @@
 
     {"id": "api.render", "component": "api", "area": "Render", "capability": "/render HTTP API (graphite-web rendering)", "scope": "in", "weight": 1.0, "implemented": "yes", "parity_tested": "yes", "lean_proven": "no", "readme_visible": "yes", "evidence": "BRO-49 aligned render grid (leading nulls, empty-data-window null series, summarize bucket span) with both pinned oracles; golden-signal render (16/16, graphite-rs-stack) and adversarial corpus pass"},
     {"id": "api.tags", "component": "api", "area": "Render", "capability": "Tagged series rendering", "scope": "in", "weight": 1.0, "implemented": "yes", "parity_tested": "yes", "lean_proven": "no", "readme_visible": "yes", "evidence": "golden-signal tags (16/16, graphite-rs-stack)"},
-    {"id": "api.metrics-find", "component": "api", "area": "Render", "capability": "/metrics/find", "scope": "in", "weight": 1.0, "implemented": "no", "parity_tested": "no", "lean_proven": "no", "readme_visible": "no", "evidence": "graphite-api upstream endpoint; not evidenced in this checkout"},
-    {"id": "api.metrics-expand", "component": "api", "area": "Render", "capability": "/metrics/expand", "scope": "in", "weight": 1.0, "implemented": "no", "parity_tested": "no", "lean_proven": "no", "readme_visible": "no", "evidence": "graphite-api upstream endpoint; not evidenced in this checkout"},
+    {"id": "api.metrics-find", "component": "api", "area": "Render", "capability": "/metrics/find", "scope": "in", "weight": 1.0, "implemented": "yes", "parity_tested": "no", "lean_proven": "no", "readme_visible": "yes", "evidence": "graphite-api-rs implements /metrics/find and its README lists it as Tested (proof pending), but the parity fixture/test cite stale oracle 0886b7a (master, 91 commits ahead of the pinned v1.1.3 tag 00a0e5b), so the parity provenance is false-green (BRO-191, BRO-213); contract section 6 still lists metrics/find APIs as excluded pending change control; recorded as Partial pending re-pinned parity evidence"},
+    {"id": "api.metrics-expand", "component": "api", "area": "Render", "capability": "/metrics/expand", "scope": "in", "weight": 1.0, "implemented": "yes", "parity_tested": "no", "lean_proven": "no", "readme_visible": "yes", "evidence": "graphite-api-rs implements /metrics/expand and its README lists it as Tested (proof pending), but the parity fixture/test cite stale oracle 0886b7a (master, 91 commits ahead of the pinned v1.1.3 tag 00a0e5b), so the parity provenance is false-green (BRO-191, BRO-213); contract section 6 still lists metrics/find APIs as excluded pending change control; recorded as Partial pending re-pinned parity evidence"},
     {"id": "api.functions", "component": "api", "area": "Render", "capability": "Graphite-web function library", "scope": "in", "weight": 1.0, "implemented": "no", "parity_tested": "no", "lean_proven": "no", "readme_visible": "no", "evidence": "upstream function library; not evidenced"},
     {"id": "api.finders", "component": "api", "area": "Storage", "capability": "Finders (Whisper/Carbonlink)", "scope": "in", "weight": 1.0, "implemented": "no", "parity_tested": "no", "lean_proven": "no", "readme_visible": "no", "evidence": "upstream finders; not evidenced"},
     {"id": "api.dashboard-events", "component": "api", "area": "Render", "capability": "/dashboard/* and /events/* endpoints", "scope": "out", "weight": 0.0, "implemented": "-", "parity_tested": "-", "lean_proven": "-", "readme_visible": "yes", "evidence": "no-ops in graphite-api; excluded"}

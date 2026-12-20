@@ -31,6 +31,10 @@ jobs:
             args="$args --base-ref origin/${BASE_REF}"
           fi
           python3 .proof-stack/scripts/proof_freshness.py $args
+      - name: VDC scorecard drift gate
+        run: python3 docs/scorecard/vdc.py --check --pins .proof-stack/oracles/pins.json
+      - name: VDC drift gate negative fixtures
+        run: python3 -m unittest discover -s docs/scorecard -p 'test_*.py' -v
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"

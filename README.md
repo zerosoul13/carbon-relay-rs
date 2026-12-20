@@ -144,8 +144,8 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
-**Current (2026-12-18): 2.2%** — 1 proven of 46 in-scope capabilities across the
-relay, cache and API replacements (29 tested, 4 partial, 12 gap; 13 out-of-scope
+**Current (2026-12-20): 2.2%** — 1 proven of 46 in-scope capabilities across the
+relay, cache and API replacements (29 tested, 6 partial, 10 gap; 13 out-of-scope
 excluded). BRO-47 added `cache.config.write-strategy-rejection` as **Proven
 drop-in** with the `go-carbon-rs` `DROP-CFG-02` implementation-refinement proof
 (`refines_DROP_CFG_02`, tied to Rust source hashes in
@@ -156,7 +156,13 @@ BRO-48 downgraded `api.render` and `cache.ingest.plaintext` to **Partial** after
 adversarial divergences tracked in BRO-49/BRO-51; BRO-49 aligned the render
 grid, empty-window, and summarize-span behavior with both pinned oracles under
 contract v0.3.0, returning `api.render` to **Tested (proof pending)** while
-BRO-51 keeps `cache.ingest.plaintext` **Partial**.
+BRO-51 keeps `cache.ingest.plaintext` **Partial**. `api.metrics-find` and
+`api.metrics-expand` are **Partial**: the graphite-api-rs README calls them
+Tested, but its oracle parity fixture cites stale `0886b7a` instead of the
+pinned `graphite-api` `v1.1.3` commit `00a0e5b` (re-pin tracked in BRO-213).
+Oracle citations are derived from `graphite-rs-stack/oracles/pins.json`; CI runs
+`python3 docs/scorecard/vdc.py --check --pins .proof-stack/oracles/pins.json` to
+fail on scorecard or pin drift.
 
 See [docs/scorecard/scorecard.md](docs/scorecard/scorecard.md) for the full
 scorecard, definition and movement rules. Regenerate with

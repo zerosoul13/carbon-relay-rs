@@ -8,13 +8,13 @@ One number the team follows for the Graphite modernization: the weighted share o
 
 Parity diagnostic: **65.2%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that is ahead of the Lean-refinement headline). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
-Baseline date: **2026-12-18**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
+Baseline date: **2026-12-20**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
 Pinned oracle versions:
 
 - **relay**: carbon-relay-ng v1.5.22 (`e1c18be`)
 - **cache**: go-carbon v0.19.1 (`9a857e8`)
-- **api**: graphite-web (drop-in target) / graphite-api (API subset) v1.1.3 (`0886b7a`)
+- **api**: graphite-web (drop-in target) / graphite-api (API subset) v1.1.3 (`00a0e5b`)
 
 ## Status counts
 
@@ -22,8 +22,8 @@ Pinned oracle versions:
 | --- | --- | --- |
 | Proven drop-in | 1 | implemented + parity-tested + Lean-proven + README-visible |
 | Tested (proof pending) | 29 | implemented + parity-tested + README-visible; Lean proof pending |
-| Partial | 4 | implemented but missing parity evidence and/or README visibility |
-| Gap | 12 | in-scope but not implemented |
+| Partial | 6 | implemented but missing parity evidence and/or README visibility |
+| Gap | 10 | in-scope but not implemented |
 | Out of scope | 13 | deliberate non-goal (weight 0, excluded) |
 
 ## By component
@@ -32,7 +32,7 @@ Pinned oracle versions:
 | --- | --- | --- | --- | --- | --- | --- |
 | relay | 24 | 0 | 19 | 3 | 2 | 10 |
 | cache | 16 | 1 | 8 | 1 | 6 | 2 |
-| api | 6 | 0 | 2 | 0 | 4 | 1 |
+| api | 6 | 0 | 2 | 2 | 2 | 1 |
 
 ## Movement rules
 
@@ -103,8 +103,8 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `cache.config.write-strategy-rejection` | cache | Config | Unsupported cache write-strategy rejected with required diagnostics (DROP-CFG-02) | Proven drop-in | conformance config-invalid; go-carbon-rs README DROP-CFG-02 Proven drop-in; Lean refines_DROP_CFG_02 in graphite-rs-stack proofs/lean/Refinement/ConfigPolicy.lean with refinement-manifest.json |
 | `api.render` | api | Render | /render HTTP API (graphite-web rendering) | Tested (proof pending) | BRO-49 aligned render grid (leading nulls, empty-data-window null series, summarize bucket span) with both pinned oracles; golden-signal render (16/16, graphite-rs-stack) and adversarial corpus pass |
 | `api.tags` | api | Render | Tagged series rendering | Tested (proof pending) | golden-signal tags (16/16, graphite-rs-stack) |
-| `api.metrics-find` | api | Render | /metrics/find | Gap | graphite-api upstream endpoint; not evidenced in this checkout |
-| `api.metrics-expand` | api | Render | /metrics/expand | Gap | graphite-api upstream endpoint; not evidenced in this checkout |
+| `api.metrics-find` | api | Render | /metrics/find | Partial | graphite-api-rs implements /metrics/find and its README lists it as Tested (proof pending), but the parity fixture/test cite stale oracle 0886b7a (master, 91 commits ahead of the pinned v1.1.3 tag 00a0e5b), so the parity provenance is false-green (BRO-191, BRO-213); contract section 6 still lists metrics/find APIs as excluded pending change control; recorded as Partial pending re-pinned parity evidence |
+| `api.metrics-expand` | api | Render | /metrics/expand | Partial | graphite-api-rs implements /metrics/expand and its README lists it as Tested (proof pending), but the parity fixture/test cite stale oracle 0886b7a (master, 91 commits ahead of the pinned v1.1.3 tag 00a0e5b), so the parity provenance is false-green (BRO-191, BRO-213); contract section 6 still lists metrics/find APIs as excluded pending change control; recorded as Partial pending re-pinned parity evidence |
 | `api.functions` | api | Render | Graphite-web function library | Gap | upstream function library; not evidenced |
 | `api.finders` | api | Storage | Finders (Whisper/Carbonlink) | Gap | upstream finders; not evidenced |
 | `api.dashboard-events` | api | Render | /dashboard/* and /events/* endpoints | Out of scope | no-ops in graphite-api; excluded |
