@@ -18,18 +18,29 @@ Status is *derived* from four movement-rule gates, never asserted by hand:
     gap             implemented=no (in-scope)
     out_of_scope    scope=out
 
+Oracle version/commit citations are derived from graphite-rs-stack's
+oracles/pins.json (--pins PATH, or auto-discovered from .proof-stack/ or a
+sibling graphite-rs-stack checkout), so the scorecard cannot drift from the
+pin manifest. The published baseline date comes from the catalog's
+baseline_date (or --date when refreshing), keeping generation deterministic.
+
 Usage:
-    python3 docs/scorecard/vdc.py [--catalog PATH] [--out-dir DIR]
+    python3 docs/scorecard/vdc.py [--catalog PATH] [--pins PATH] [--out-dir DIR]
+                                   [--date YYYY-MM-DD] [--check]
 
 Writes <out-dir>/scorecard.json and <out-dir>/scorecard.md and prints a one-line
-summary. Exits non-zero if the catalog fails validation.
+summary. With --check, writes nothing and exits non-zero when the committed
+scorecard files differ from a fresh generation or the pins cannot be resolved.
+Exits non-zero if the catalog fails validation.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import difflib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -68,6 +79,12 @@ def derive_status(row: dict) -> str:
 def validate(catalog: dict) -> None:
     if catalog.get("schema_version") != 1:
         raise SystemExit("unsupported catalog schema_version")
+    baseline = catalog.get("baseline_date")
+    if baseline is not None:
+        try:
+            _dt.date.fromisoformat(baseline)
+        except (TypeError, ValueError):
+            raise SystemExit(f"bad baseline_date {baseline!r}; expected YYYY-MM-DD")
     seen: set[str] = set()
     for row in catalog["capabilities"]:
         rid = row.get("id")
@@ -104,7 +121,84 @@ def validate(catalog: dict) -> None:
                 raise SystemExit(f"{rid}: bad {gate} value {val!r}")
 
 
-def compute(catalog: dict) -> dict:
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def resolve_pins_path(explicit: Path | None) -> Path:
+    if explicit is not None:
+        if not explicit.is_file():
+            raise SystemExit(f"pins file not found: {explicit}")
+        return explicit
+    env = os.environ.get("GRAPHITE_STACK_PINS")
+    if env:
+        path = Path(env)
+        if not path.is_file():
+            raise SystemExit(f"GRAPHITE_STACK_PINS points to a missing file: {path}")
+        return path
+    root = _repo_root()
+    for candidate in (
+        root / ".proof-stack" / "oracles" / "pins.json",
+        root / "graphite-rs-stack" / "oracles" / "pins.json",
+        root.parent / "graphite-rs-stack" / "oracles" / "pins.json",
+    ):
+        if candidate.is_file():
+            return candidate
+    raise SystemExit(
+        "could not find oracles/pins.json; pass --pins PATH, set GRAPHITE_STACK_PINS, "
+        "or check out graphite-rs-stack as .proof-stack/ or ../graphite-rs-stack/"
+    )
+
+
+def load_pins(pins_path: Path) -> dict:
+    data = json.loads(pins_path.read_text())
+    if data.get("schema") != 1:
+        raise SystemExit(f"{pins_path}: unsupported pins schema {data.get('schema')!r}")
+    pins = data.get("pins")
+    if not isinstance(pins, dict):
+        raise SystemExit(f"{pins_path}: missing pins object")
+    return pins
+
+
+def resolve_oracles(catalog: dict, pins: dict) -> dict:
+    specs = catalog.get("oracles")
+    if not isinstance(specs, dict):
+        raise SystemExit("catalog missing oracles object")
+    resolved: dict[str, dict] = {}
+    for comp in COMPONENTS:
+        spec = specs.get(comp)
+        if not isinstance(spec, dict):
+            raise SystemExit(f"catalog missing oracle entry for {comp}")
+        for hand_copied in ("version", "pin"):
+            if hand_copied in spec:
+                raise SystemExit(
+                    f"oracle {comp}: remove hand-maintained {hand_copied!r}; "
+                    "version and pin are derived from oracles/pins.json"
+                )
+        key = spec.get("pin_key")
+        if not key:
+            raise SystemExit(f"oracle {comp}: missing pin_key")
+        upstream = spec.get("upstream")
+        if not upstream:
+            raise SystemExit(f"oracle {comp}: missing upstream")
+        pin = pins.get(key)
+        if not isinstance(pin, dict):
+            raise SystemExit(f"oracle {comp}: pin_key {key!r} not found in pins manifest")
+        version = str(pin.get("version", "")).strip()
+        commit = str(pin.get("commit", "")).strip()
+        if not version or len(commit) < 7:
+            raise SystemExit(f"oracle {comp} ({key}): pins manifest needs version and full commit")
+        if not version.startswith("v"):
+            version = "v" + version
+        resolved[comp] = {
+            "upstream": upstream,
+            "version": version,
+            "pin": commit[:7],
+        }
+    return resolved
+
+
+def compute(catalog: dict, oracles: dict, date: str) -> dict:
     rows = []
     per_status = {s: 0 for s in STATUS_ORDER}
     per_status_weighted = {s: 0.0 for s in STATUS_ORDER}
@@ -141,8 +235,8 @@ def compute(catalog: dict) -> dict:
     return {
         "metric": "VDC",
         "weighting": catalog.get("weighting"),
-        "date": _dt.date.today().isoformat(),
-        "oracles": catalog["oracles"],
+        "date": date,
+        "oracles": oracles,
         "counts": per_status,
         "in_scope_count": in_scope_count,
         "out_of_scope_count": per_status["out_of_scope"],
@@ -263,7 +357,39 @@ def render_markdown(result: dict) -> str:
     return "\n".join(lines)
 
 
-def main() -> int:
+def check_outputs(out_dir: Path, expected_json: str, expected_md: str, summary: str) -> int:
+    stale: list[tuple[str, str, str]] = []
+    for name, expected in (("scorecard.json", expected_json), ("scorecard.md", expected_md)):
+        path = out_dir / name
+        if not path.is_file():
+            stale.append((name, "", expected))
+            continue
+        actual = path.read_text()
+        if actual != expected:
+            stale.append((name, actual, expected))
+    if not stale:
+        print(summary + "; committed scorecard matches")
+        return 0
+    print(
+        "VDC scorecard drift detected; regenerate with `python3 docs/scorecard/vdc.py` "
+        "(pass --pins PATH if needed).",
+        file=sys.stderr,
+    )
+    for name, actual, expected in stale:
+        sys.stderr.writelines(
+            difflib.unified_diff(
+                actual.splitlines(keepends=True),
+                expected.splitlines(keepends=True),
+                fromfile=f"{name} (committed)",
+                tofile=f"{name} (generated)",
+            )
+        )
+        if not actual:
+            print(f"missing: {name}", file=sys.stderr)
+    return 1
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compute the VDC score.")
     parser.add_argument(
         "--catalog",
@@ -272,28 +398,60 @@ def main() -> int:
         help="path to capabilities.json (default: alongside this script)",
     )
     parser.add_argument(
+        "--pins",
+        default=None,
+        type=Path,
+        help="path to graphite-rs-stack oracles/pins.json (default: auto-discover)",
+    )
+    parser.add_argument(
         "--out-dir",
         default=Path(__file__).resolve().parent,
         type=Path,
         help="directory to write scorecard.json and scorecard.md",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--date",
+        default=None,
+        help="baseline date YYYY-MM-DD (default: catalog baseline_date or today)",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="verify committed scorecard files match generated output; write nothing",
+    )
+    args = parser.parse_args(argv)
 
     catalog = json.loads(args.catalog.read_text())
     validate(catalog)
-    result = compute(catalog)
+    pins_path = resolve_pins_path(args.pins)
+    oracles = resolve_oracles(catalog, load_pins(pins_path))
 
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    (args.out_dir / "scorecard.json").write_text(json.dumps(result, indent=2) + "\n")
-    (args.out_dir / "scorecard.md").write_text(render_markdown(result))
+    if args.date is not None:
+        try:
+            date = _dt.date.fromisoformat(args.date).isoformat()
+        except ValueError:
+            raise SystemExit(f"bad --date {args.date!r}; expected YYYY-MM-DD")
+    else:
+        date = catalog.get("baseline_date") or _dt.date.today().isoformat()
 
-    print(
+    result = compute(catalog, oracles, date)
+    expected_json = json.dumps(result, indent=2) + "\n"
+    expected_md = render_markdown(result)
+    summary = (
         f"VDC = {_pct(result['vdc'])} "
         f"({result['proven_count']}/{result['in_scope_count']} in-scope; "
         f"{result['counts']['tested']} tested, {result['counts']['partial']} partial, "
         f"{result['counts']['gap']} gap, {result['counts']['out_of_scope']} out-of-scope) — "
         f"date {result['date']}"
     )
+
+    if args.check:
+        return check_outputs(args.out_dir, expected_json, expected_md, summary)
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    (args.out_dir / "scorecard.json").write_text(expected_json)
+    (args.out_dir / "scorecard.md").write_text(expected_md)
+    print(summary)
     return 0
 
 
