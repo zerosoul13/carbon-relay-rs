@@ -17,7 +17,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: zerosoul13/graphite-rs-stack
-          ref: main
+          # Pinned stack commit (BRO-218): do not float on main.
+          ref: 288f5bb121dcafa59b10f9b1547309d2bcfe6be9
           path: .proof-stack
       - name: Proof-freshness gate
         env:
