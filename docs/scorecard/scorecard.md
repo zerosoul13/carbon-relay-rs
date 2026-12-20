@@ -71,7 +71,7 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `relay.spool.format` | relay | Spool | On-disk spool format and cross-version migration | Out of scope | deliberately incompatible (ADR 0002): drain the Go spool before cutover |
 | `relay.spool.burst-intake` | relay | Spool | Burst intake during an outage | Out of scope | deliberate difference (ADR 0005) |
 | `relay.instrumentation.counters` | relay | Instrumentation | Counters reported to Graphite under upstream names | Tested (proof pending) | parity: instrumentation |
-| `relay.instrumentation.timers-histograms` | relay | Instrumentation | Timers, histograms, meters and other gauges | Tested (proof pending) | parity: instrumentation::metric_series_names_match (series names; timer/histogram statistic values not value-compared) |
+| `relay.instrumentation.timers-histograms` | relay | Instrumentation | Timers, histograms, meters and other gauges | Tested (proof pending) | parity: instrumentation::metric_series_names_match, instrumentation::timer_histogram_values_match (counts and per-report statistics value-checked; timer moving-average rates Rust-native) |
 | `relay.observability.prometheus` | relay | Observability | Native Prometheus /metrics endpoint | Out of scope | additive extension; not part of the drop-in claim |
 | `relay.storage.clickhouse-sink` | relay | Storage | Relay-direct ClickHouse storage sink | Out of scope | not adopted (ADR 0006): ingest (go-carbon-rs) owns ClickHouse writes |
 | `relay.interfaces.admin-http` | relay | Interfaces | Telnet admin interface and HTTP UI | Out of scope | not provided (ADR 0001) |

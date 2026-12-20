@@ -1,6 +1,6 @@
 # carbon-relay-rs
 
-> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-18`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
+> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-20`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
 
 A Rust port of the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
@@ -9,9 +9,10 @@ the pinned Go oracle by parity tests in CI, but the Lean 4 implementation-refine
 proofs required for **Proven drop-in** are planned and not yet written
 (`docs/plan/lean-drop-in-proofs.md`, issue #40), and named gaps remain listed below.
 Not yet run against real Grafana Cloud or production traffic, so shadow your Go relay
-before cutting over. Timer, histogram and gauge series names match the Go Oracle; the
-Go-runtime GC series are not emitted. Native Prometheus metrics are available when
-`prometheus_addr` is set.
+before cutting over. Timer, histogram and gauge series names match the Go Oracle, and
+timer/histogram per-report statistics follow go-metrics' `WindowSample` window and
+formulas (timer moving-average rates remain Rust-native); the Go-runtime GC series are
+not emitted. Native Prometheus metrics are available when `prometheus_addr` is set.
 
 ### Proof status vocabulary
 
@@ -66,11 +67,8 @@ checks out commit `e1c18be` before building. CI runs the same prerequisites:
 binary. `cargo test --locked` and `cargo test --workspace --locked` are equivalent
 because the workspace members are `parity` and `relay`.
 
-To check the parity harness itself with the Go oracle as the subject:
-
-```sh
-PARITY_SUBJECT=oracle cargo test --workspace --locked
-```
+`PARITY_SUBJECT=oracle` is rejected with a failure: the subject must be the Rust relay
+binary, because comparing the Go oracle with itself cannot test parity.
 
 Unit and relay-endpoint tests that do not use the oracle can run without either
 prerequisite:
@@ -203,7 +201,7 @@ proof, so no row is **Proven drop-in**.
 | Spool: On-disk spool format and cross-version migration | `nsqd.DiskQueue` format | Own segment format | Deliberately incompatible ([ADR 0002](docs/adr/0002-new-spool-format.md), [contract §2](docs/contract/drop-in.md#2-exclusions)); drain the Go spool before cutover | **Out of scope** |
 | Spool: Burst intake during an outage | 10-slot intake; drops on burst | 10,000-point intake by default; replay never dropped | Deliberate difference ([ADR 0005](docs/adr/0005-spool-intake-does-not-drop-bursts.md), [contract §2](docs/contract/drop-in.md#2-exclusions)) | **Out of scope** |
 | Instrumentation: Counters reported to Graphite under upstream names | Yes | Implemented | Parity test [`instrumentation`](crates/parity/tests/instrumentation.rs) | **Tested (proof pending)** |
-| Instrumentation: Timers, histograms, meters and other gauges | Yes | Implemented | Parity test [`instrumentation::metric_series_names_match`](crates/parity/tests/instrumentation.rs) compares the full series-name set; timer/histogram statistic values are Rust-native and not value-compared (Go EWMA/reservoir differs), and the overflow-flush timer stays at zero | **Tested (proof pending)** |
+| Instrumentation: Timers, histograms, meters and other gauges | Yes | Implemented | Parity tests [`instrumentation::metric_series_names_match`](crates/parity/tests/instrumentation.rs) and [`instrumentation::timer_histogram_values_match`](crates/parity/tests/instrumentation.rs) compare the full series-name set plus timer/histogram counts and statistic values against the Go Oracle: per-report `WindowSample` windows, population std, interpolated percentiles; deterministic byte-size histogram statistics are exact and wall-clock timer statistics are checked structurally/by invariants. Timer moving-average rates remain Rust-native (invariant/unit checked), percentiles use a 1028-sample per-window reservoir, and the overflow-flush timer stays at zero | **Tested (proof pending)** |
 | Instrumentation: Go runtime GC and graphite reporter-internal series | Yes | Not reported | No Go runtime; `process.*` and `/proc`-mapped `memory.*` series are reported instead (`instrumentation::runtime_series_match`); excluded by [contract §2](docs/contract/drop-in.md#2-exclusions) | **Out of scope** |
 | Observability: Native Prometheus `/metrics`, `/health` and `/readyz` endpoints | No | Implemented when `prometheus_addr` is set | Additive — not oracle parity; shared metrics contract; tests [`metrics_endpoint_reports_pipeline_counters`](crates/relay/tests/prometheus.rs), [`readyz_fails_while_destination_is_down_and_recovers_on_reconnect`](crates/relay/tests/readiness.rs) | **Tested (proof pending)** |
 | Interfaces: Telnet admin interface and HTTP UI | Yes | Not provided | [ADR 0001](docs/adr/0001-drop-in-replacement-proven-against-the-oracle.md), [contract §2](docs/contract/drop-in.md#2-exclusions) | **Out of scope** |
@@ -276,13 +274,18 @@ fixtures; a live Go-spool round trip is not yet in CI.
 3. **No admin or HTTP interfaces.** `admin_addr` and `http_addr` are ignored with
    a warning; telnet admin commands and the HTTP UI are unavailable. Use the
    Graphite counters or the optional native Prometheus endpoint for monitoring.
-4. **Instrumentation is parity-tested by series name.** Counter names and values
-   match upstream; timer, histogram and gauge series names match too. Timer and
-   histogram statistic values are Rust-native (Go EWMA/reservoir differs), and the
-   overflow-flush timer stays at zero. Go-runtime GC and graphite reporter-internal
-   series are not emitted (there is no Go runtime); `process.*` and `/proc`-mapped
-   `memory.*` series are reported instead. Native Prometheus histograms and gauges
-   are separate and available when `prometheus_addr` is set.
+4. **Instrumentation is parity-tested for names and statistics.** Counter names and
+   values match upstream; timer, histogram and gauge series names match too. Timer and
+   histogram per-report statistics follow go-metrics' `WindowSample` window and
+   formulas (min/max/mean, population std, interpolated percentiles): deterministic
+   byte-size histogram statistics are exactly value-compared against the Go Oracle and
+   wall-clock timer statistics are checked structurally and by invariants. Timer
+   moving-average rates remain Rust-native (Go's 5-second meter tick differs), and
+   percentiles use a 1028-sample per-window reservoir; the overflow-flush timer stays
+   at zero. Go-runtime GC and graphite reporter-internal series are not emitted (there
+   is no Go runtime); `process.*` and `/proc`-mapped `memory.*` series are reported
+   instead. Native Prometheus histograms and gauges are separate and available when
+   `prometheus_addr` is set.
 5. **Some settings are accepted but inert.** `log_level`, `pid_file`, `max_procs`,
    and `bad_metrics_max_age` are parsed without effect. CPU pinning via the OS
    still works; `max_procs` does not limit the Rust relay.

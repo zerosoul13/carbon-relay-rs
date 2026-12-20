@@ -20,12 +20,16 @@ const STARTUP_LIMIT: Duration = Duration::from_secs(10);
 const QUIET_PERIOD: Duration = Duration::from_millis(2500);
 const DELIVERY_LIMIT: Duration = Duration::from_secs(60);
 
-pub fn oracle_binary() -> PathBuf {
+fn oracle_path() -> PathBuf {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(2)
         .expect("crates/parity is two levels below the workspace root");
-    let path = workspace.join("target/oracle/carbon-relay-ng");
+    workspace.join("target/oracle/carbon-relay-ng")
+}
+
+pub fn oracle_binary() -> PathBuf {
+    let path = oracle_path();
     assert!(
         path.is_file(),
         "pinned Go oracle not found at {}: run `./scripts/build-oracle.sh` from the \
@@ -35,32 +39,51 @@ pub fn oracle_binary() -> PathBuf {
     path
 }
 
-/// The binary under test, from `PARITY_SUBJECT`. The value `oracle` checks the harness itself.
-/// There is no default, so a missing setting cannot pass as a tested subject.
+/// The binary under test, from `PARITY_SUBJECT`. There is no default, so a missing
+/// setting cannot pass as a tested subject; the Go oracle is rejected as a subject
+/// because comparing it with itself would not test the Rust relay.
 pub fn subject_binary() -> PathBuf {
-    let value = std::env::var_os("PARITY_SUBJECT").unwrap_or_else(|| {
+    resolve_subject(std::env::var_os("PARITY_SUBJECT"))
+}
+
+fn resolve_subject(value: Option<std::ffi::OsString>) -> PathBuf {
+    let value = value.unwrap_or_else(|| {
         panic!(
             "PARITY_SUBJECT is not set: build the Rust relay with \
              `cargo build --locked --release -p carbon-relay`, then run \
              `PARITY_SUBJECT=\"$PWD/target/release/carbon-relay\" cargo test --workspace --locked` \
-             from the repository root (or set PARITY_SUBJECT=oracle to check the harness \
-             itself). See README.md Testing section."
+             from the repository root. See README.md Testing section."
         )
     });
     if value == "oracle" {
-        oracle_binary()
-    } else {
-        let path = PathBuf::from(value);
+        panic!(
+            "PARITY_SUBJECT=oracle is rejected: the subject must be the Rust relay binary, \
+             not the Go oracle. Comparing the oracle to itself cannot test parity. Build the \
+             Rust relay with `cargo build --locked --release -p carbon-relay` and set \
+             `PARITY_SUBJECT=\"$PWD/target/release/carbon-relay\"`. See README.md Testing section."
+        );
+    }
+    let path = PathBuf::from(value);
+    assert!(
+        path.is_file(),
+        "PARITY_SUBJECT={} is not a file: build the Rust relay with \
+         `cargo build --locked --release -p carbon-relay` and pass an absolute path, \
+         e.g. `PARITY_SUBJECT=\"$PWD/target/release/carbon-relay\"` from the repository \
+         root (tests run from crates/parity). See README.md Testing section.",
+        path.display()
+    );
+    let oracle = oracle_path();
+    if oracle.is_file()
+        && let (Ok(subject), Ok(oracle)) = (path.canonicalize(), oracle.canonicalize())
+    {
         assert!(
-            path.is_file(),
-            "PARITY_SUBJECT={} is not a file: build the Rust relay with \
-             `cargo build --locked --release -p carbon-relay` and pass an absolute path, \
-             e.g. `PARITY_SUBJECT=\"$PWD/target/release/carbon-relay\"` from the repository \
-             root (tests run from crates/parity). See README.md Testing section.",
+            subject != oracle,
+            "PARITY_SUBJECT={} points at the Go oracle binary; the subject must be the \
+             Rust relay binary. See README.md Testing section.",
             path.display()
         );
-        path
     }
+    path
 }
 
 struct Sink {
@@ -411,4 +434,36 @@ pub fn corpus(series: usize) -> Vec<u8> {
         out.push(b'\n');
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn panic_message(error: Box<dyn std::any::Any + Send>) -> String {
+        error
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| error.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn oracle_subject_is_rejected() {
+        let error = std::panic::catch_unwind(|| resolve_subject(Some("oracle".into())))
+            .expect_err("PARITY_SUBJECT=oracle must fail");
+        let message = panic_message(error);
+        assert!(
+            message.contains("PARITY_SUBJECT=oracle is rejected"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn missing_subject_panics_with_setup_help() {
+        let error = std::panic::catch_unwind(|| resolve_subject(None))
+            .expect_err("a missing PARITY_SUBJECT must fail");
+        let message = panic_message(error);
+        assert!(message.contains("PARITY_SUBJECT is not set"), "{message}");
+    }
 }

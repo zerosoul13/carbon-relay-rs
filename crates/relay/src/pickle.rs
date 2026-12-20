@@ -460,11 +460,39 @@ mod tests {
 
     #[test]
     fn junk_never_panics() {
+        let mut accepted = 0usize;
         for a in 0..=255u8 {
             for b in 0..=255u8 {
-                let _ = items(&[0x80, 2, b']', a, b, b'.']);
-                let _ = items(&[a, b, 0xff, 0xff, 0xff, 0xff, b'.']);
+                let payloads: [&[u8]; 2] = [
+                    &[0x80, 2, b']', a, b, b'.'],
+                    &[a, b, 0xff, 0xff, 0xff, 0xff, b'.'],
+                ];
+                for payload in payloads {
+                    // Junk may fail, report truncation, or decode a tiny bounded value,
+                    // but it must never decode a valid metric line or a large object.
+                    if let Ok(Some(values)) = items(payload) {
+                        accepted += 1;
+                        assert!(
+                            values.len() <= 2,
+                            "junk {payload:?} decoded too many items: {values:?}"
+                        );
+                        assert!(
+                            values.iter().all(|value| line(value).is_none()),
+                            "junk {payload:?} decoded a metric line: {values:?}"
+                        );
+                    }
+                }
             }
         }
+        // Only tiny leading/trailing opcode fragments decode; the bulk is rejected or
+        // reported as truncated.
+        assert!(
+            accepted <= 4096,
+            "too many junk payloads decoded: {accepted}"
+        );
+        let empty_list = items(&[0x80, 2, b']', b'.'])
+            .expect("a valid pickled empty list")
+            .expect("not truncated");
+        assert!(empty_list.is_empty());
     }
 }

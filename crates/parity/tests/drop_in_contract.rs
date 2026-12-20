@@ -130,12 +130,26 @@ fn base_config(instance: &str, listen: u16, pickle: u16, dir: &Path) -> String {
     )
 }
 
-fn thread_count(pid: u32) -> Option<usize> {
-    let status = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+fn thread_count(pid: u32) -> Result<usize, String> {
+    let path = format!("/proc/{pid}/status");
+    let status = fs::read_to_string(&path).map_err(|error| {
+        format!("cannot read {path}: {error}; this witness requires Linux /proc")
+    })?;
     status
         .lines()
         .find_map(|line| line.strip_prefix("Threads:"))
-        .and_then(|value| value.trim().parse().ok())
+        .ok_or_else(|| format!("{path} has no Threads field"))?
+        .trim()
+        .parse()
+        .map_err(|error| format!("{path} has an invalid Threads field: {error}"))
+}
+
+#[test]
+fn thread_count_fails_when_proc_is_unreadable() {
+    let error =
+        thread_count(u32::MAX).expect_err("a missing /proc entry must be an error, not a skip");
+    assert!(error.contains("/proc/4294967295/status"), "{error}");
+    assert!(error.contains("requires Linux /proc"), "{error}");
 }
 
 #[test]
@@ -312,17 +326,30 @@ fn witness_connection_thread_scaling_differs() {
         assert!(wait_port(listen, Duration::from_secs(3)));
         assert!(sink.wait_connected(Duration::from_secs(3)));
         thread::sleep(Duration::from_millis(700));
-        let Some(before) = thread_count(relay.id()) else {
-            let _ = relay.kill();
-            let _ = relay.wait();
-            return;
+        let before = match thread_count(relay.id()) {
+            Ok(count) => count,
+            Err(error) => {
+                let _ = relay.kill();
+                let _ = relay.wait();
+                panic!("cannot measure the {label} relay's threads: {error}");
+            }
         };
         let mut clients = Vec::new();
         for _ in 0..12 {
             clients.push(TcpStream::connect(("127.0.0.1", listen)).expect("connect"));
         }
         thread::sleep(Duration::from_millis(600));
-        let after = thread_count(relay.id()).unwrap_or(before);
+        let after = match thread_count(relay.id()) {
+            Ok(count) => count,
+            Err(error) => {
+                drop(clients);
+                let _ = relay.kill();
+                let _ = relay.wait();
+                panic!(
+                    "cannot measure the {label} relay's threads after connecting clients: {error}"
+                );
+            }
+        };
         deltas.push((label, after.saturating_sub(before)));
         drop(clients);
         let _ = relay.kill();
