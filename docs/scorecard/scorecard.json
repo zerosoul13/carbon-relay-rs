@@ -377,7 +377,7 @@
       "parity_tested": "yes",
       "lean_proven": "no",
       "readme_visible": "yes",
-      "evidence": "parity: instrumentation::metric_series_names_match (series names; timer/histogram statistic values not value-compared)",
+      "evidence": "parity: instrumentation::metric_series_names_match, instrumentation::timer_histogram_values_match (counts and per-report statistics value-checked; timer moving-average rates Rust-native)",
       "status": "tested"
     },
     {

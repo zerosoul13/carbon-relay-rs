@@ -7,6 +7,13 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ### Changed
 
+- Instrumentation parity (BRO-214): timer and histogram statistics now follow
+  go-metrics' per-report `WindowSample` window and formulas (population standard
+  deviation, interpolated percentiles); parity tests check counts and deterministic
+  statistic values against the Go Oracle in addition to series names.
+  `PARITY_SUBJECT=oracle` is rejected, the `/proc` thread-scaling witness fails rather
+  than skipping when `/proc` is unreadable, and `junk_never_panics` asserts bounded,
+  non-metric decoding. Status and proof claims are unchanged.
 - Local test prerequisites are documented in `README.md` (pinned Go oracle build
   and `PARITY_SUBJECT`), and parity tests now fail with actionable setup messages
   when the oracle or subject binary is missing (BRO-63).
