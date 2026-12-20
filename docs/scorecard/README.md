@@ -111,26 +111,24 @@ The `weight` column is present so a later phase can move to non-equal weights
 
 ## Current snapshot (2026-12-20)
 
-**VDC = 2.2%** — 1 proven of 46 in-scope capabilities (29 tested, 6 partial,
+**VDC = 2.2%** — 1 proven of 46 in-scope capabilities (31 tested, 4 partial,
 10 gap; 13 out-of-scope excluded).
 
-Parity diagnostic: **65.2%** of in-scope capabilities are Proven or parity-tested
-(30 of 46). The generated `scorecard.md` surfaces this diagnostic beside the
+Parity diagnostic: **69.6%** of in-scope capabilities are Proven or parity-tested
+(32 of 46). The generated `scorecard.md` surfaces this diagnostic beside the
 headline; `scorecard.json` records it as `tested_coverage_diagnostic`.
 
 The 2026-12-20 regeneration derives oracle pins from
 `graphite-rs-stack/oracles/pins.json`; the `api` oracle is the pinned
 `graphite-api` `v1.1.3` (`00a0e5b`), correcting the stale `0886b7a` literal.
-It also reconciles `api.metrics-find` and `api.metrics-expand`: graphite-api-rs
-implements both and its README compatibility matrix calls them **Tested (proof
-pending)**, but the oracle parity fixture and test cite `0886b7a` (master, 91
-commits ahead of the pinned `v1.1.3` tag `00a0e5b`), so that parity evidence is
-not valid against the pinned oracle (BRO-191 audit; tracked for re-pinning in
-BRO-213). Contract section 6 also still lists the metrics/find APIs as explicit
-exclusions pending change control. The scorecard therefore records both as
-**Partial** — implementation and README visibility documented, parity unverified
-— rather than promoting them to Tested. VDC is unchanged at 2.2%; no proof or
-capability claim was upgraded.
+It also reconciles `api.metrics-find` and `api.metrics-expand`: BRO-236
+re-pinned graphite-api-rs's parity fixture to the canonical pinned
+`graphite-api` `v1.1.3` tag `00a0e5b` (62/62 cases pass, replacing the stale
+`0886b7a` master fixture flagged by BRO-191/BRO-213), aligned discovery behavior
+with 1.1.3, and removed the endpoints from contract §6 exclusions. Both now have
+implementation, valid parity evidence against the pinned oracle, and README
+visibility, so they are recorded as **Tested (proof pending)**; Lean refinement
+proofs remain pending, so VDC is unchanged at 2.2%.
 
 `cache.carbonlink` moved from Gap to Out of scope on 2026-12-18 (go-carbon-rs
 ADR 0001: recent points are read through graphite-api directly from ClickHouse).

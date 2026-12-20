@@ -21,8 +21,8 @@
   },
   "counts": {
     "proven": 1,
-    "tested": 29,
-    "partial": 6,
+    "tested": 31,
+    "partial": 4,
     "gap": 10,
     "out_of_scope": 13
   },
@@ -30,7 +30,7 @@
   "out_of_scope_count": 13,
   "proven_count": 1,
   "vdc": 0.021739130434782608,
-  "tested_coverage_diagnostic": 0.6521739130434783,
+  "tested_coverage_diagnostic": 0.6956521739130435,
   "per_component": {
     "relay": {
       "in_scope": 24,
@@ -51,8 +51,8 @@
     "api": {
       "in_scope": 6,
       "proven": 0,
-      "tested": 2,
-      "partial": 2,
+      "tested": 4,
+      "partial": 0,
       "gap": 2,
       "out_of_scope": 1
     }
@@ -822,11 +822,11 @@
       "scope": "in",
       "weight": 1.0,
       "implemented": "yes",
-      "parity_tested": "no",
+      "parity_tested": "yes",
       "lean_proven": "no",
       "readme_visible": "yes",
-      "evidence": "graphite-api-rs implements /metrics/find and its README lists it as Tested (proof pending), but the parity fixture/test cite stale oracle 0886b7a (master, 91 commits ahead of the pinned v1.1.3 tag 00a0e5b), so the parity provenance is false-green (BRO-191, BRO-213); contract section 6 still lists metrics/find APIs as excluded pending change control; recorded as Partial pending re-pinned parity evidence",
-      "status": "partial"
+      "evidence": "oracle parity fixture regenerated from pinned graphite-api v1.1.3 (00a0e5b): 62/62 cases pass (cargo test --locked --test find_expand_oracle_parity); additive json/nodelist/msgpack extensions tested separately; contract \u00a76 includes endpoint (BRO-236); golden-signal conformance 16/16 (graphite-rs-stack); Lean refinement proof pending",
+      "status": "tested"
     },
     {
       "id": "api.metrics-expand",
@@ -836,11 +836,11 @@
       "scope": "in",
       "weight": 1.0,
       "implemented": "yes",
-      "parity_tested": "no",
+      "parity_tested": "yes",
       "lean_proven": "no",
       "readme_visible": "yes",
-      "evidence": "graphite-api-rs implements /metrics/expand and its README lists it as Tested (proof pending), but the parity fixture/test cite stale oracle 0886b7a (master, 91 commits ahead of the pinned v1.1.3 tag 00a0e5b), so the parity provenance is false-green (BRO-191, BRO-213); contract section 6 still lists metrics/find APIs as excluded pending change control; recorded as Partial pending re-pinned parity evidence",
-      "status": "partial"
+      "evidence": "oracle parity fixture regenerated from pinned graphite-api v1.1.3 (00a0e5b): 62/62 cases pass (cargo test --locked --test find_expand_oracle_parity); contract \u00a76 includes endpoint (BRO-236); golden-signal conformance 16/16 (graphite-rs-stack); Lean refinement proof pending",
+      "status": "tested"
     },
     {
       "id": "api.functions",

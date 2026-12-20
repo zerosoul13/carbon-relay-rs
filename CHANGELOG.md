@@ -7,6 +7,13 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ### Changed
 
+- VDC scorecard (BRO-236): `api.metrics-find` and `api.metrics-expand` move from
+  **Partial** to **Tested (proof pending)** after graphite-api-rs re-pinned its
+  oracle parity fixture to the canonical graphite-api v1.1.3 tag (`00a0e5b`,
+  62/62 cases pass), removed the endpoints from contract §6 exclusions, and
+  passed 16/16 golden-signal conformance (`docs/scorecard/capabilities.json`
+  regenerated; 31 tested, 4 partial, 10 gap, 13 out-of-scope; Lean refinement
+  proofs remain pending; VDC 2.2%).
 - Instrumentation parity (BRO-214): timer and histogram statistics now follow
   go-metrics' per-report `WindowSample` window and formulas (population standard
   deviation, interpolated percentiles); parity tests check counts and deterministic
