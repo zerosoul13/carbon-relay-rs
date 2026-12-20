@@ -6,7 +6,7 @@ One number the team follows for the Graphite modernization: the weighted share o
 
 **1** proven of **46** in-scope capabilities (13 out-of-scope capabilities excluded).
 
-Parity diagnostic: **65.2%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that is ahead of the Lean-refinement headline). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
+Parity diagnostic: **69.6%** of in-scope capabilities are Proven or parity-tested (the drop-in progress that is ahead of the Lean-refinement headline). Recorded as `tested_coverage_diagnostic` in `scorecard.json`.
 
 Baseline date: **2026-12-20**. Weighting: **equal-count (Phase 0): every in-scope capability has weight 1.0; out-of-scope capabilities have weight 0.0 and are excluded from both numerator and denominator**.
 
@@ -21,8 +21,8 @@ Pinned oracle versions:
 | Status | Count | Definition |
 | --- | --- | --- |
 | Proven drop-in | 1 | implemented + parity-tested + Lean-proven + README-visible |
-| Tested (proof pending) | 29 | implemented + parity-tested + README-visible; Lean proof pending |
-| Partial | 6 | implemented but missing parity evidence and/or README visibility |
+| Tested (proof pending) | 31 | implemented + parity-tested + README-visible; Lean proof pending |
+| Partial | 4 | implemented but missing parity evidence and/or README visibility |
 | Gap | 10 | in-scope but not implemented |
 | Out of scope | 13 | deliberate non-goal (weight 0, excluded) |
 
@@ -32,7 +32,7 @@ Pinned oracle versions:
 | --- | --- | --- | --- | --- | --- | --- |
 | relay | 24 | 0 | 19 | 3 | 2 | 10 |
 | cache | 16 | 1 | 8 | 1 | 6 | 2 |
-| api | 6 | 0 | 2 | 2 | 2 | 1 |
+| api | 6 | 0 | 4 | 0 | 2 | 1 |
 
 ## Movement rules
 
@@ -103,8 +103,8 @@ A capability **counts** as Proven drop-in only when all four gates hold; the sco
 | `cache.config.write-strategy-rejection` | cache | Config | Unsupported cache write-strategy rejected with required diagnostics (DROP-CFG-02) | Proven drop-in | conformance config-invalid; go-carbon-rs README DROP-CFG-02 Proven drop-in; Lean refines_DROP_CFG_02 in graphite-rs-stack proofs/lean/Refinement/ConfigPolicy.lean with refinement-manifest.json |
 | `api.render` | api | Render | /render HTTP API (graphite-web rendering) | Tested (proof pending) | BRO-49 aligned render grid (leading nulls, empty-data-window null series, summarize bucket span) with both pinned oracles; golden-signal render (16/16, graphite-rs-stack) and adversarial corpus pass |
 | `api.tags` | api | Render | Tagged series rendering | Tested (proof pending) | golden-signal tags (16/16, graphite-rs-stack) |
-| `api.metrics-find` | api | Render | /metrics/find | Partial | graphite-api-rs implements /metrics/find and its README lists it as Tested (proof pending), but the parity fixture/test cite stale oracle 0886b7a (master, 91 commits ahead of the pinned v1.1.3 tag 00a0e5b), so the parity provenance is false-green (BRO-191, BRO-213); contract section 6 still lists metrics/find APIs as excluded pending change control; recorded as Partial pending re-pinned parity evidence |
-| `api.metrics-expand` | api | Render | /metrics/expand | Partial | graphite-api-rs implements /metrics/expand and its README lists it as Tested (proof pending), but the parity fixture/test cite stale oracle 0886b7a (master, 91 commits ahead of the pinned v1.1.3 tag 00a0e5b), so the parity provenance is false-green (BRO-191, BRO-213); contract section 6 still lists metrics/find APIs as excluded pending change control; recorded as Partial pending re-pinned parity evidence |
+| `api.metrics-find` | api | Render | /metrics/find | Tested (proof pending) | oracle parity fixture regenerated from pinned graphite-api v1.1.3 (00a0e5b): 62/62 cases pass (cargo test --locked --test find_expand_oracle_parity); additive json/nodelist/msgpack extensions tested separately; contract §6 includes endpoint (BRO-236); golden-signal conformance 16/16 (graphite-rs-stack); Lean refinement proof pending |
+| `api.metrics-expand` | api | Render | /metrics/expand | Tested (proof pending) | oracle parity fixture regenerated from pinned graphite-api v1.1.3 (00a0e5b): 62/62 cases pass (cargo test --locked --test find_expand_oracle_parity); contract §6 includes endpoint (BRO-236); golden-signal conformance 16/16 (graphite-rs-stack); Lean refinement proof pending |
 | `api.functions` | api | Render | Graphite-web function library | Gap | upstream function library; not evidenced |
 | `api.finders` | api | Storage | Finders (Whisper/Carbonlink) | Gap | upstream finders; not evidenced |
 | `api.dashboard-events` | api | Render | /dashboard/* and /events/* endpoints | Out of scope | no-ops in graphite-api; excluded |
