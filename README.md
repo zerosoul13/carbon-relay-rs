@@ -1,6 +1,6 @@
 # carbon-relay-rs
 
-> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-19`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
+> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-31`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
 
 A Rust port of the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
@@ -142,8 +142,8 @@ to audit the existing config, drain/replay the Go spool, shadow traffic and plan
 
 The north star for the modernization is **Verified Drop-in Coverage (VDC)**: the
 weighted share of catalogued, in-scope capabilities that are Proven drop-in.
-**Current (2026-12-20): 2.2%** — 1 proven of 46 in-scope capabilities across the
-relay, cache and API replacements (31 tested, 4 partial, 10 gap; 13 out-of-scope
+**Current (2026-12-20): 2.2%** — 1 proven of 45 in-scope capabilities across the
+relay, cache and API replacements (31 tested, 4 partial, 9 gap; 15 out-of-scope
 excluded). BRO-47 added `cache.config.write-strategy-rejection` as **Proven
 drop-in** with the `go-carbon-rs` `DROP-CFG-02` implementation-refinement proof
 (`refines_DROP_CFG_02`, tied to Rust source hashes in
@@ -158,7 +158,13 @@ BRO-51 keeps `cache.ingest.plaintext` **Partial**. BRO-236 re-pinned the
 graphite-api-rs parity fixture to the canonical `graphite-api` v1.1.3 commit
 `00a0e5b` (62/62 cases pass) and contract §6 no longer excludes the
 metrics/find APIs, so `api.metrics-find` and `api.metrics-expand` are now
-**Tested (proof pending)**; Lean refinement proofs remain pending.
+**Tested (proof pending)**; Lean refinement proofs remain pending. BRO-251
+recorded two API surfaces as **Out of scope**: `api.finders`
+(Whisper/Carbonlink, [graphite-api-rs ADR 0001](docs/adr/api/0001-api-finders-out-of-scope.md))
+moved from Gap because graphite-api-rs reads ClickHouse directly through its own
+storage finder, and `api.render-png` (PNG image rendering,
+[graphite-api-rs ADR 0002](docs/adr/api/0002-api-png-rendering-out-of-scope.md))
+was catalogued out of scope because graphite-api-rs serves JSON only.
 Oracle citations are derived from `graphite-rs-stack/oracles/pins.json`; CI runs
 `python3 docs/scorecard/vdc.py --check --pins .proof-stack/oracles/pins.json` to
 fail on scorecard or pin drift.
