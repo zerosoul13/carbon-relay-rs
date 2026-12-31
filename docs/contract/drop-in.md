@@ -1,7 +1,7 @@
 # Drop-in compatibility contract (v1)
 
 Status: draft, tracked by issue [#40](https://github.com/zerosoul13/carbon-relay-rs/issues/40).
-Reference: `carbon-relay-ng` v1.5.22 (`e1c18be`). Subject: `carbon-relay-rs` 0.1.2.
+Reference: `carbon-relay-ng` v1.5.23 (`1ac5405`). Subject: `carbon-relay-rs` 0.1.2.
 
 > **Proof-status note (BRO-14, 2026-12-17):** No clause below has a Lean
 > implementation-refinement proof yet. Parity-tested clauses are **Tested (proof

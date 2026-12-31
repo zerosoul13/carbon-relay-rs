@@ -12,7 +12,7 @@ Baseline date: **2026-12-20**. Weighting: **equal-count (Phase 0): every in-scop
 
 Pinned oracle versions:
 
-- **relay**: carbon-relay-ng v1.5.22 (`e1c18be`)
+- **relay**: carbon-relay-ng v1.5.23 (`1ac5405`)
 - **cache**: go-carbon v0.19.1 (`9a857e8`)
 - **api**: graphite-web (drop-in target) / graphite-api (API subset) v1.1.3 (`00a0e5b`)
 

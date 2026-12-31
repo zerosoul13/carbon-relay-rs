@@ -1,6 +1,7 @@
 # Behaviour inventory of the Oracle
 
-Written by CodeWhale (deepseek-v4-pro) from the source at `e1c18be`. It is a checklist for
+Written by CodeWhale (deepseek-v4-pro) from the source at `e1c18be` (unchanged in
+oracle behaviour by v1.5.23 / `1ac5405`, which only updates Go dependencies). It is a checklist for
 parity tests, not proof: items are claims until a test confirms them.
 
 Overrules:

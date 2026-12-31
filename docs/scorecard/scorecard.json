@@ -5,8 +5,8 @@
   "oracles": {
     "relay": {
       "upstream": "carbon-relay-ng",
-      "version": "v1.5.22",
-      "pin": "e1c18be"
+      "version": "v1.5.23",
+      "pin": "1ac5405"
     },
     "cache": {
       "upstream": "go-carbon",
