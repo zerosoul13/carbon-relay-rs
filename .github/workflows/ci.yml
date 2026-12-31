@@ -18,9 +18,9 @@ jobs:
         with:
           repository: zerosoul13/graphite-rs-stack
           # Pinned stack commit (BRO-218): do not float on main.
-          # Coordinated with graphite-rs-stack PR #210 (BRO-437 carbon-relay-ng v1.5.23
-          # oracle pin). Refresh to the merged stack main commit after both PRs land.
-          ref: 8eb11f2ff077577a0cefe8ff9d81629c87393f36
+          # Refreshed to merged stack main e3a175d (graphite-rs-stack PR #210,
+          # BRO-437/BRO-441 F2 carbon-relay-ng v1.5.23 oracle pin).
+          ref: e3a175dfdd523b746c9f61256e146bcd4739fd77
           path: .proof-stack
       - name: Proof-freshness gate
         env:
