@@ -7,6 +7,9 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ### Changed
 
+- CI proof-stack pin (BRO-441 F2): refresh the `graphite-rs-stack` checkout used
+  by the proof-freshness and VDC gates from `8eb11f2` to merged stack `main`
+  `e3a175d` (graphite-rs-stack PR #210, carbon-relay-ng oracle v1.5.23).
 - Oracle pin bump (BRO-437): the parity harness now builds upstream
   `carbon-relay-ng` v1.5.23 (`1ac5405`) instead of v1.5.22 (`e1c18be`).
   v1.5.23 is a dependency-only security update (`go.opentelemetry.io/otel`
