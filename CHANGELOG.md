@@ -12,6 +12,12 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
   v1.5.23 is a dependency-only security update (`go.opentelemetry.io/otel`
   v1.44.0 -> v1.47.0; no wire protocol, routing, aggregation, or pickle
   changes). Full parity suite passes against v1.5.23 (76 passed, 0 failed).
+- VDC scorecard (BRO-251, landed via BRO-435): `api.finders` (legacy
+  Whisper/Carbonlink finder surfaces) and `api.render-png` (PNG image rendering)
+  are recorded as **Out of scope** in `docs/adr/api/0001-api-finders-out-of-scope.md`
+  and `docs/adr/api/0002-api-png-rendering-out-of-scope.md`, with weight 0.0 in
+  `docs/scorecard/capabilities.json` (regenerated; 45 in-scope, 31 tested,
+  4 partial, 9 gap, 15 out-of-scope; VDC 2.2%).
 - VDC scorecard (BRO-236): `api.metrics-find` and `api.metrics-expand` move from
   **Partial** to **Tested (proof pending)** after graphite-api-rs re-pinned its
   oracle parity fixture to the canonical graphite-api v1.1.3 tag (`00a0e5b`,

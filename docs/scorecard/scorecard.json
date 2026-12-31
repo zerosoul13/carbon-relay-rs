@@ -23,14 +23,14 @@
     "proven": 1,
     "tested": 31,
     "partial": 4,
-    "gap": 10,
-    "out_of_scope": 13
+    "gap": 9,
+    "out_of_scope": 15
   },
-  "in_scope_count": 46,
-  "out_of_scope_count": 13,
+  "in_scope_count": 45,
+  "out_of_scope_count": 15,
   "proven_count": 1,
-  "vdc": 0.021739130434782608,
-  "tested_coverage_diagnostic": 0.6956521739130435,
+  "vdc": 0.022222222222222223,
+  "tested_coverage_diagnostic": 0.7111111111111111,
   "per_component": {
     "relay": {
       "in_scope": 24,
@@ -49,12 +49,12 @@
       "out_of_scope": 2
     },
     "api": {
-      "in_scope": 6,
+      "in_scope": 5,
       "proven": 0,
       "tested": 4,
       "partial": 0,
-      "gap": 2,
-      "out_of_scope": 1
+      "gap": 1,
+      "out_of_scope": 3
     }
   },
   "capabilities": [
@@ -801,6 +801,20 @@
       "status": "tested"
     },
     {
+      "id": "api.render-png",
+      "component": "api",
+      "area": "Render",
+      "capability": "Image (PNG) rendering (format=png)",
+      "scope": "out",
+      "weight": 0.0,
+      "implemented": "-",
+      "parity_tested": "-",
+      "lean_proven": "-",
+      "readme_visible": "yes",
+      "evidence": "deliberately excluded (graphite-api-rs ADR 0002): graphite-web renders PNGs but graphite-api-rs serves JSON only",
+      "status": "out_of_scope"
+    },
+    {
       "id": "api.tags",
       "component": "api",
       "area": "Render",
@@ -861,14 +875,14 @@
       "component": "api",
       "area": "Storage",
       "capability": "Finders (Whisper/Carbonlink)",
-      "scope": "in",
-      "weight": 1.0,
-      "implemented": "no",
-      "parity_tested": "no",
-      "lean_proven": "no",
-      "readme_visible": "no",
-      "evidence": "upstream finders; not evidenced",
-      "status": "gap"
+      "scope": "out",
+      "weight": 0.0,
+      "implemented": "-",
+      "parity_tested": "-",
+      "lean_proven": "-",
+      "readme_visible": "yes",
+      "evidence": "deliberately excluded (graphite-api-rs ADR 0001): graphite-api-rs reads ClickHouse directly through its own storage finder; legacy WhisperFinder/CarbonlinkFinder surfaces are not re-implemented",
+      "status": "out_of_scope"
     },
     {
       "id": "api.dashboard-events",

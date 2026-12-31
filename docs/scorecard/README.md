@@ -46,9 +46,10 @@ grouped by component:
 
 - **relay** — `carbon-relay-ng` v1.5.23 (`1ac5405`) → carbon-relay-rs.
 - **cache** — `go-carbon` v0.19.1 (`9a857e8`) → go-carbon-rs.
-- **api** — `graphite-web` (the drop-in target: render, tags, functions, finders,
-  dashboard/events) with `graphite-api` v1.1.3 (`00a0e5b`) as the pinned API
-  subset (`/metrics/find`, `/metrics/expand`) → graphite-api-rs.
+- **api** — `graphite-web` (the drop-in target: render, tags, functions,
+  dashboard/events; legacy finders and PNG rendering are out of scope per
+  graphite-api-rs ADRs 0001/0002) with `graphite-api` v1.1.3 (`00a0e5b`) as the
+  pinned API subset (`/metrics/find`, `/metrics/expand`) → graphite-api-rs.
 
 Oracle pins are short git commit abbreviations.
 
@@ -111,11 +112,11 @@ The `weight` column is present so a later phase can move to non-equal weights
 
 ## Current snapshot (2026-12-20)
 
-**VDC = 2.2%** — 1 proven of 46 in-scope capabilities (31 tested, 4 partial,
-10 gap; 13 out-of-scope excluded).
+**VDC = 2.2%** — 1 proven of 45 in-scope capabilities (31 tested, 4 partial,
+9 gap; 15 out-of-scope excluded).
 
-Parity diagnostic: **69.6%** of in-scope capabilities are Proven or parity-tested
-(32 of 46). The generated `scorecard.md` surfaces this diagnostic beside the
+Parity diagnostic: **71.1%** of in-scope capabilities are Proven or parity-tested
+(32 of 45). The generated `scorecard.md` surfaces this diagnostic beside the
 headline; `scorecard.json` records it as `tested_coverage_diagnostic`.
 
 The 2026-12-20 regeneration derives oracle pins from
@@ -129,6 +130,14 @@ with 1.1.3, and removed the endpoints from contract §6 exclusions. Both now hav
 implementation, valid parity evidence against the pinned oracle, and README
 visibility, so they are recorded as **Tested (proof pending)**; Lean refinement
 proofs remain pending, so VDC is unchanged at 2.2%.
+
+On 2026-12-20 BRO-251 recorded the two remaining API-component surfaces as
+Out of scope rather than silent gaps: `api.finders` (Whisper/Carbonlink finders,
+BRO-38, graphite-api-rs ADR 0001) moved from Gap to Out of scope because
+graphite-api-rs reads ClickHouse directly through its own storage finder, and
+`api.render-png` (PNG image rendering, BRO-41, graphite-api-rs ADR 0002) was
+catalogued as Out of scope because graphite-api-rs serves JSON only. VDC stays
+at 2.2% (1 proven of 45 in-scope) and no Proven/Tested row changed.
 
 `cache.carbonlink` moved from Gap to Out of scope on 2026-12-18 (go-carbon-rs
 ADR 0001: recent points are read through graphite-api directly from ClickHouse).
