@@ -16,7 +16,7 @@ Until a machine-checked refinement proof exists for a clause, its status stays
 
 Replace the informal "drop-in replacement" claim with a versioned contract and
 machine-checked Lean 4 proofs that the Rust relay refines the Go Oracle
-(`carbon-relay-ng` v1.5.22, `e1c18be`) on the in-scope ingestion and delivery
+(`carbon-relay-ng` v1.5.23, `1ac5405`) on the in-scope ingestion and delivery
 path.
 
 ## Decisions
@@ -75,7 +75,7 @@ These are observable differences today, not proof obligations:
 ## Acceptance criteria
 
 - The contract and exclusion list are reviewed and versioned against
-  `e1c18be`.
+  `1ac5405`.
 - Every in-contract property has a Lean proof with an explicit TCB.
 - Every known difference has either a proof of equivalence or a reproducible
   counterexample demonstrating it is out of contract.
@@ -92,4 +92,4 @@ These are observable differences today, not proof obligations:
 - **Tooling.** Lean is not installed in the development environment yet; the
   CI scaffold must pin a toolchain and cache it.
 - **Upstream reference.** The Go Oracle is a moving source outside this
-  repository; the contract is pinned to `e1c18be`.
+  repository; the contract is pinned to `1ac5405`.

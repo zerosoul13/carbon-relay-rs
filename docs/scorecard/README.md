@@ -44,7 +44,7 @@ A capability is one catalogued, user-visible behaviour of an existing Graphite
 deployment that a Rust replacement must provide to be drop-in. Capabilities are
 grouped by component:
 
-- **relay** — `carbon-relay-ng` v1.5.22 (`e1c18be`) → carbon-relay-rs.
+- **relay** — `carbon-relay-ng` v1.5.23 (`1ac5405`) → carbon-relay-rs.
 - **cache** — `go-carbon` v0.19.1 (`9a857e8`) → go-carbon-rs.
 - **api** — `graphite-web` (the drop-in target: render, tags, functions,
   dashboard/events; legacy finders and PNG rendering are out of scope per
@@ -60,7 +60,7 @@ carries its evidence:
 
 - The drop-in compatibility contract (`docs/contract/drop-in.md`).
 - The README compatibility matrix (`README.md`).
-- Upstream feature inventories: `carbon-relay-ng` v1.5.22, `go-carbon` v0.19.1
+- Upstream feature inventories: `carbon-relay-ng` v1.5.23, `go-carbon` v0.19.1
   (`README.md` "Features"), and `graphite-api` (`README.rst` API calls).
 - Executable evidence: `crates/parity/tests/*`, go-carbon-rs
   `reports/parity-report.json`, and the graphite-rs-stack golden-signal

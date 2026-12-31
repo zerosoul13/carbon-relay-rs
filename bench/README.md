@@ -1,6 +1,6 @@
 # Reproducible Go vs Rust load test
 
-`loadtest.py` compares `carbon-relay-ng` (Go, pinned upstream v1.5.22) with
+`loadtest.py` compares `carbon-relay-ng` (Go, pinned upstream v1.5.23) with
 `carbon-relay` (Rust) under the same CPU budget and config.
 
 ## Run

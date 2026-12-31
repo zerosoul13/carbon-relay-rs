@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the pinned upstream Go relay (the Oracle) into target/oracle/.
 set -euo pipefail
-commit=e1c18be
+commit=1ac5405
 root=$(cd "$(dirname "$0")/.." && pwd)
 src="$root/upstream"
 [ -d "$src/.git" ] || git clone -q https://github.com/grafana/carbon-relay-ng.git "$src"

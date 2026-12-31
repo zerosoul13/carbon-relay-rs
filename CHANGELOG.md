@@ -7,6 +7,11 @@ All notable changes to carbon-relay-rs are recorded here. Versions match the
 
 ### Changed
 
+- Oracle pin bump (BRO-437): the parity harness now builds upstream
+  `carbon-relay-ng` v1.5.23 (`1ac5405`) instead of v1.5.22 (`e1c18be`).
+  v1.5.23 is a dependency-only security update (`go.opentelemetry.io/otel`
+  v1.44.0 -> v1.47.0; no wire protocol, routing, aggregation, or pickle
+  changes). Full parity suite passes against v1.5.23 (76 passed, 0 failed).
 - VDC scorecard (BRO-251, landed via BRO-435): `api.finders` (legacy
   Whisper/Carbonlink finder surfaces) and `api.render-png` (PNG image rendering)
   are recorded as **Out of scope** in `docs/adr/api/0001-api-finders-out-of-scope.md`

@@ -1,10 +1,10 @@
 # carbon-relay-rs
 
-> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.22` (`e1c18be`). Proof last verified `2026-12-31`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
+> **Status: `Partial slice`** — Oracle: `carbon-relay-ng` v`1.5.23` (`1ac5405`). Proof last verified `2026-12-31`. Parity-tested ingestion and delivery slice; Lean implementation-refinement proofs are not started, so no capability is Proven drop-in and remaining surfaces are Partial, Gap, or Out of scope.
 
 A Rust port of the ingestion and delivery paths of
 [grafana/carbon-relay-ng](https://github.com/grafana/carbon-relay-ng), pinned at
-v1.5.22 (`e1c18be`), for the Brownfield Graphite stack. Behaviour is compared with
+v1.5.23 (`1ac5405`), for the Brownfield Graphite stack. Behaviour is compared with
 the pinned Go oracle by parity tests in CI, but the Lean 4 implementation-refinement
 proofs required for **Proven drop-in** are planned and not yet written
 (`docs/plan/lean-drop-in-proofs.md`, issue #40), and named gaps remain listed below.
@@ -40,7 +40,7 @@ The image takes an upstream `carbon-relay-ng.ini`: `carbon-relay /etc/carbon-rel
 ## Testing
 
 The full suite includes black-box parity tests (`crates/parity`) that run the pinned
-Go relay (`carbon-relay-ng` v1.5.22, `e1c18be`) side by side with the Rust relay.
+Go relay (`carbon-relay-ng` v1.5.23, `1ac5405`) side by side with the Rust relay.
 Local prerequisites match CI:
 
 - Rust 1.95.0 via `rustup` (selected automatically by `rust-toolchain.toml`).
@@ -61,7 +61,7 @@ PARITY_SUBJECT="$PWD/target/release/carbon-relay" cargo test --workspace --locke
 
 `./scripts/build-oracle.sh` clones upstream into `upstream/` and builds
 `target/oracle/carbon-relay-ng`; it reuses an existing `upstream/` checkout and
-checks out commit `e1c18be` before building. CI runs the same prerequisites:
+checks out commit `1ac5405` before building. CI runs the same prerequisites:
 `./scripts/build-oracle.sh`, `cargo build --locked --release -p carbon-relay`, then
 `cargo test --locked` with `PARITY_SUBJECT` set to the absolute path of the release
 binary. `cargo test --locked` and `cargo test --workspace --locked` are equivalent
@@ -175,7 +175,7 @@ scorecard, definition and movement rules. Regenerate with
 
 ## Compatibility matrix
 
-Compared with upstream `carbon-relay-ng` v1.5.22 (`e1c18be`). This matrix lists
+Compared with upstream `carbon-relay-ng` v1.5.23 (`1ac5405`). This matrix lists
 capability rows; the per-clause proof-status table for the relay contract clauses
 ([`docs/contract/drop-in.md`](docs/contract/drop-in.md)) is
 [`docs/proof-status.md`](docs/proof-status.md), checked by CI. “Parity tested” means

@@ -1,6 +1,7 @@
 # Behaviour inventory of the Oracle
 
-Written by CodeWhale (deepseek-v4-pro) from the source at `e1c18be`. It is a checklist for
+Written by CodeWhale (deepseek-v4-pro) from the source at `e1c18be` (unchanged in
+oracle behaviour by v1.5.23 / `1ac5405`, which only updates Go dependencies). It is a checklist for
 parity tests, not proof: items are claims until a test confirms them.
 
 Overrules:
@@ -263,7 +264,7 @@ It signals shutdown and closes the disk queue, then returns immediately (`destin
 
 # 4. Black-box proofs: Go and Rust side by side
 
-General harness: build upstream at `e1c18be` and the Rust binary; start both with identical TOML/`[init]` config against loopback fixtures (raw TCP/UDP sinks and senders, an HTTP mock for GrafanaNet, and a local graphite metrics receiver pointed at `instrumentation.graphite_addr`). Feed deterministic inputs and compare byte-level output, destination assignment, startup/exit codes, and the instrumentation counters emitted to graphite. Ignore timing only where the code does (e.g. backoff), not ordering or multiset.
+General harness: build upstream at `1ac5405` and the Rust binary; start both with identical TOML/`[init]` config against loopback fixtures (raw TCP/UDP sinks and senders, an HTTP mock for GrafanaNet, and a local graphite metrics receiver pointed at `instrumentation.graphite_addr`). Feed deterministic inputs and compare byte-level output, destination assignment, startup/exit codes, and the instrumentation counters emitted to graphite. Ignore timing only where the code does (e.g. backoff), not ordering or multiset.
 
 **T1 — spool disk compatibility.**
 Pre-populate a spool directory by running Go with `spool=true` against an unreachable destination, feed N metrics, then stop Go abruptly. Start Rust from that same spool directory with the destination now reachable; assert all N metrics are delivered. Repeat in the opposite direction. Additionally crash mid-file and diff file names/sizes, rotation at `spoolmaxbytesperfile`, and delivery after restart. Failing to consume pre-existing files is a release-blocking data-loss result.
